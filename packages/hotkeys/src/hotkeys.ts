@@ -1,6 +1,7 @@
 import { requireShortcut } from './shortcut.js'
 import { createStore, readonlyStore } from './_store.js'
 import type { ReadonlyStore } from './_store.js'
+import { logicalKeySlot } from './_stroke-candidates.js'
 import { createBrowserDispatcher } from './adapters/browser-dispatcher.js'
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
 import { isRecordingEvent } from './_recording-guard.js'
@@ -131,7 +132,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   const platform = detectPlatform()
   const entries = new Map<string, Registration>()
   const keyups = new Set<Registration>()
-  const firedKeys = new Set<Registration>()
+  const firedKeys = new Map<Registration, { readonly key: string; readonly code: string }>()
   const registrationsStore = createStore<ReadonlyMap<string, HotkeyRegistrationView>>(new Map())
   const registrations = readonlyStore(registrationsStore)
   let dirty = false
@@ -180,14 +181,20 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     dispatcher.setKeymap(keymap)
   }
   function publish(invalidateKeymap = true) {
-    if (invalidateKeymap) dirty = true
+    if (invalidateKeymap) {
+      dirty = true
+      dispatcher.cancel('superseded')
+    }
     const views = new Map<string, HotkeyRegistrationView>()
     for (const entry of entries.values()) views.set(entry.id, view(entry))
     registrationsStore.setState(() => views)
   }
-  function fire(entry: Registration, event: KeyboardEvent) {
+  function fire(entry: Registration, event: KeyboardEvent, input?: KeyInput | null) {
     const { hotkey: shortcut, parsed: strokes } = entry
-    if (entry.options.eventType !== 'keyup') firedKeys.add(entry)
+    if (entry.options.eventType !== 'keyup') {
+      const fired = input ?? keyInputFromKeyboardEvent(event, entry.options.platform ?? platform)
+      firedKeys.set(entry, { key: fired.key, code: fired.code })
+    }
     return entry.callback(event, { shortcut, strokes, stroke: strokes.at(-1)! })
   }
   function accepts(entry: Registration, event: KeyboardEvent): boolean {
@@ -196,10 +203,10 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     if (entry.options.ignoreInputs && shouldIgnoreInputEvent(event, doc, entry.target)) return false
     return true
   }
-  function run(entry: Registration, event: KeyboardEvent): boolean {
+  function run(entry: Registration, event: KeyboardEvent, input: KeyInput | null): boolean {
     if (!accepts(entry, event)) return false
     if (entry.options.requireReset && firedKeys.has(entry)) return true
-    return fire(entry, event) !== false
+    return fire(entry, event, input) !== false
   }
   function onKeyUp(event: KeyboardEvent) {
     resetReleased(event)
@@ -217,25 +224,24 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       firedKeys.clear()
       return
     }
-    for (const entry of firedKeys) {
+    for (const [entry, armed] of firedKeys) {
       const resolvedPlatform = entry.options.platform ?? platform
       const input =
         resolvedPlatform === platform
           ? defaultInput
           : keyInputFromKeyboardEvent(event, resolvedPlatform)
-      if (releases(entry.parsed.at(-1)!, input)) firedKeys.delete(entry)
+      if (releases(armed, input)) firedKeys.delete(entry)
     }
   }
   function runKeyUp(entry: Registration, event: KeyboardEvent): boolean {
     if (entry.options.enabled === false || entry.strokes.length !== 1) return false
     const resolvedPlatform = entry.options.platform ?? platform
-    const input = {
-      ...keyInputFromKeyboardEvent(event, resolvedPlatform),
-      type: 'keydown' as const,
-    }
+    const rawInput = keyInputFromKeyboardEvent(event, resolvedPlatform)
+    if (rawInput.composing) return false
+    const input = { ...rawInput, type: 'keydown' as const }
     if (!matchesKeyInput(input, entry.parsed[0]!, resolvedPlatform) || !accepts(entry, event))
       return false
-    if (fire(entry, event) === false) return false
+    if (fire(entry, event, rawInput) === false) return false
     if (entry.options.preventDefault !== false) event.preventDefault()
     if (entry.options.stopPropagation !== false) event.stopPropagation()
     return true
@@ -258,6 +264,10 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       configuredOptions.conflictBehavior === 'allow'
         ? undefined
         : findConflict(binding.parsed, target, resolvedOptions.eventType)
+    const conflictRemovedKeymap =
+      existing !== undefined &&
+      configuredOptions.conflictBehavior === 'replace' &&
+      inKeymap(existing.options)
     if (existing)
       handleConflict(
         existing.id,
@@ -281,12 +291,14 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     try {
       entries.set(id, entry)
       if (resolvedOptions.eventType === 'keyup') keyups.add(entry)
-      entry.release = root.handle(id, ({ source }) => (source ? run(entry, source) : false))
-      publish()
+      entry.release = root.handle(id, ({ source, input }) =>
+        source ? run(entry, source, input) : false,
+      )
+      publish(conflictRemovedKeymap || inKeymap(resolvedOptions))
     } catch (error) {
       removeEntry(id)
       try {
-        publish()
+        publish(conflictRemovedKeymap)
       } catch {
         // Preserve the acquisition error if a cleanup observer also throws.
       }
@@ -379,24 +391,20 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       if (resolved.eventType !== 'keyup') keyups.delete(entry)
     }
     if (targetChanged || platformChanged || eventTypeChanged) firedKeys.delete(entry)
-    if (changesKeymap) {
-      // A timer must not execute a prefix under the previous options before the next key syncs.
-      dirty = true
-      dispatcher.cancel('superseded')
-    }
     publish(changesKeymap)
   }
-  function removeEntry(id: string): boolean {
+  function removeEntry(id: string): Registration | undefined {
     const entry = entries.get(id)
-    if (!entry) return false
+    if (!entry) return undefined
     entries.delete(id)
     keyups.delete(entry)
     firedKeys.delete(entry)
     entry.release()
-    return true
+    return entry
   }
   function remove(id: string) {
-    if (removeEntry(id)) publish()
+    const removed = removeEntry(id)
+    if (removed) publish(inKeymap(removed.options))
   }
   function trigger(id: string): boolean {
     const entry = entries.get(id)
@@ -517,8 +525,16 @@ function explicitStroke(parsed: ParsedHotkey): RawHotkey {
     : ({ code: parsed.code, ...modifiers } as RawHotkey)
 }
 
-function releases(stroke: ParsedHotkey, input: KeyInput): boolean {
-  return stroke.code === undefined ? stroke.key === input.key : stroke.code === input.code
+function inKeymap(options: HotkeyOptions): boolean {
+  return options.enabled !== false && options.eventType !== 'keyup'
+}
+
+function releases(
+  armed: { readonly key: string; readonly code: string },
+  input: KeyInput,
+): boolean {
+  if (armed.code !== '') return input.code === armed.code
+  return logicalKeySlot(armed.key) === logicalKeySlot(input.key)
 }
 
 function isInsideTarget(event: KeyboardEvent, target: Target): boolean {

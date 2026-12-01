@@ -69,8 +69,7 @@ export function useHotkeyRecorder(options: HotkeyRecorderOptions): ReactHotkeyRe
     recorder.replaceOptions(mergedOptions)
   })
 
-  const isRecording = useStoreSelector(recorder.store, (state) => state.isRecording)
-  const recordedHotkey = useStoreSelector(recorder.store, (state) => state.recordedHotkey)
+  const { isRecording, recordedHotkey } = useStoreSelector(recorder.store, (state) => state)
 
   useEffect(() => () => recorder.dispose(), [recorder])
 

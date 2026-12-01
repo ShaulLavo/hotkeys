@@ -160,6 +160,27 @@ describe('unified stroke-candidate parity across matchKeyInput, trieStep, Browse
       event: { key: 'Dead', code: 'KeyE', altKey: true, isComposing: true },
       expected: false,
     },
+    {
+      name: 'composing literal Space never matches Space',
+      binding: 'Space',
+      platform: 'linux',
+      event: { key: ' ', code: 'Space', isComposing: true },
+      expected: false,
+    },
+    {
+      name: 'Unicode case pair ß binding matches ẞ event identically in matcher and trie',
+      binding: 'ß' as Hotkey,
+      platform: 'linux',
+      event: { key: 'ẞ', code: 'Minus' },
+      expected: true,
+    },
+    {
+      name: 'Unicode case pair ẞ binding matches ß event identically in matcher and trie',
+      binding: 'ẞ' as Hotkey,
+      platform: 'linux',
+      event: { key: 'ß', code: 'Minus' },
+      expected: true,
+    },
   ]
 
   it.each(parityCases)('$name', ({ binding, platform, event, expected }) => {
@@ -204,7 +225,7 @@ describe('unified stroke-candidate parity across matchKeyInput, trieStep, Browse
     }
   })
 
-  it('handles composing named keys: matchKeyInput and trieStep match Escape while dispatcher yields to IME', () => {
+  it('handles composing named keys: matchKeyInput and trieStep match Escape while dispatcher and registry keyup yield to IME', () => {
     const composingEscape: KeyInput = createKeyInput({
       key: 'Escape',
       code: 'Escape',
@@ -235,6 +256,40 @@ describe('unified stroke-candidate parity across matchKeyInput, trieStep, Browse
       makeEvent('keydown', { key: 'Escape', code: 'Escape', isComposing: true }),
     )
     expect(dispatched).not.toHaveBeenCalled()
+
+    const onKeyUp = vi.fn()
+    const registry = track(createHotkeyRegistry({ document }))
+    registry.register('Escape', onKeyUp, {
+      platform: 'linux',
+      eventType: 'keyup',
+      ignoreInputs: false,
+    })
+    const keyup = makeEvent('keyup', { key: 'Escape', code: 'Escape', isComposing: true })
+    document.dispatchEvent(keyup)
+    expect(onKeyUp).not.toHaveBeenCalled()
+    expect(keyup.defaultPrevented).toBe(false)
+  })
+
+  it('releases requireReset when a keypad fallback key is released with modifier still held', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const callback = vi.fn()
+    registry.register('Control+5', callback, {
+      platform: 'linux',
+      requireReset: true,
+      ignoreInputs: false,
+    })
+
+    document.dispatchEvent(makeEvent('keydown', { key: 'Clear', code: 'Numpad5', ctrlKey: true }))
+    expect(callback).toHaveBeenCalledTimes(1)
+
+    // Holding does not re-fire while requireReset is armed.
+    document.dispatchEvent(makeEvent('keydown', { key: 'Clear', code: 'Numpad5', ctrlKey: true }))
+    expect(callback).toHaveBeenCalledTimes(1)
+
+    // Releasing Numpad5 with Control still held unlatches requireReset by physical code.
+    document.dispatchEvent(makeEvent('keyup', { key: 'Clear', code: 'Numpad5', ctrlKey: true }))
+    document.dispatchEvent(makeEvent('keydown', { key: 'Clear', code: 'Numpad5', ctrlKey: true }))
+    expect(callback).toHaveBeenCalledTimes(2)
   })
 
   it('passes resolved platform into resetReleased on keyup for macOS Option+AltGraph', () => {
@@ -306,6 +361,8 @@ describe('HotkeyRegistry focus-tree, availability, and snapshot publication', ()
   })
 
   it('does not reject non-registry commands in isAvailable on child FocusNodes', () => {
+    // Hosts composing multiple keymaps use BrowserDispatcher directly; this checks the registry's
+    // own isAvailable filter does not reject commands absent from its private entries map.
     const { registry, button, childAction } = setupRegistryWithChildScope()
     registry.dispatcher.setKeymap([
       { keys: 'Control+K', command: 'child.action', context: 'ChildPanel' },
@@ -315,21 +372,70 @@ describe('HotkeyRegistry focus-tree, availability, and snapshot publication', ()
     expect(childAction).toHaveBeenCalledTimes(1)
   })
 
-  it('does not focus rootNode for events from detached elements', () => {
-    const { registry } = setupRegistryWithChildScope()
-    const detached = document.createElement('div')
-    const globalSave = vi.fn()
-    registry.register('Control+S', globalSave, { platform: 'linux', ignoreInputs: false })
+  it('does not focus rootNode or complete a pending chord from a detached attached panel', () => {
+    const { registry, panel, childNode, childAction } = setupRegistryWithChildScope()
+    const chordDone = vi.fn()
+    childNode.handle('panel.chord', chordDone)
+    registry.dispatcher.setKeymap([
+      { keys: ['Control+K', 'Control+C'], command: 'panel.chord', context: 'ChildPanel' },
+    ])
+    void childAction
 
-    const event = makeEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true })
-    // Dispatch on detached element and offer via claimKeybinding to test composedPath without doc.
-    detached.addEventListener('keydown', (ev) => {
-      registry.dispatcher.claimKeybinding(ev)
+    // Start the chord while panel is connected and DOM focus stays on body.
+    panel.dispatchEvent(makeEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true }))
+    expect(registry.dispatcher.pending()).not.toBeNull()
+
+    // Remove the panel from the document without detaching its element mapping yet.
+    panel.remove()
+
+    const continuation = makeEvent('keydown', { key: 'c', code: 'KeyC', ctrlKey: true })
+    let claimed = false
+    panel.addEventListener('keydown', (ev) => {
+      claimed = registry.dispatcher.claimKeybinding(ev)
     })
-    detached.dispatchEvent(event)
+    panel.dispatchEvent(continuation)
 
-    expect(globalSave).not.toHaveBeenCalled()
+    expect(claimed).toBe(false)
+    expect(chordDone).not.toHaveBeenCalled()
     expect(registry.dispatcher.focused()).toBeNull()
+    expect(registry.dispatcher.pending()).toBeNull()
+  })
+
+  it('cancels pending chords synchronously on register and unregister so timers cannot fire stale bindings', () => {
+    vi.useFakeTimers()
+    try {
+      const registry = track(createHotkeyRegistry({ document, timeoutMs: 250 }))
+      const shortCallback = vi.fn()
+      const longCallback = vi.fn()
+      registry.register('Control+K', shortCallback, { platform: 'linux', ignoreInputs: false })
+      const longHandle = registry.register(['Control+K', 'Control+C'], longCallback, {
+        platform: 'linux',
+        ignoreInputs: false,
+      })
+
+      // Disposing the longer chord while prefix is pending cancels the timer synchronously.
+      document.dispatchEvent(makeEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true }))
+      expect(registry.dispatcher.pending()).not.toBeNull()
+      longHandle.dispose()
+      expect(registry.dispatcher.pending()).toBeNull()
+      vi.advanceTimersByTime(500)
+      expect(shortCallback).not.toHaveBeenCalled()
+      expect(longCallback).not.toHaveBeenCalled()
+
+      // Registering a new keydown binding while a chord is pending also cancels synchronously.
+      registry.register(['Control+K', 'Control+D'], longCallback, {
+        platform: 'linux',
+        ignoreInputs: false,
+      })
+      document.dispatchEvent(makeEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true }))
+      expect(registry.dispatcher.pending()).not.toBeNull()
+      registry.register('Control+E', vi.fn(), { platform: 'linux', ignoreInputs: false })
+      expect(registry.dispatcher.pending()).toBeNull()
+      vi.advanceTimersByTime(500)
+      expect(shortCallback).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('publishes registrations only on structural mutations, never on trigger, and cancels pending chords on binding updates', () => {

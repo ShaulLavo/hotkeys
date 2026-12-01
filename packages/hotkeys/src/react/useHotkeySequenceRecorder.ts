@@ -39,9 +39,10 @@ export function useHotkeySequenceRecorder(
     recorder.replaceOptions(mergedOptions)
   })
 
-  const isRecording = useStoreSelector(recorder.store, (state) => state.isRecording)
-  const steps = useStoreSelector(recorder.store, (state) => state.steps)
-  const recordedSequence = useStoreSelector(recorder.store, (state) => state.recordedSequence)
+  const { isRecording, steps, recordedSequence } = useStoreSelector(
+    recorder.store,
+    (state) => state,
+  )
 
   useEffect(() => () => recorder.dispose(), [recorder])
 

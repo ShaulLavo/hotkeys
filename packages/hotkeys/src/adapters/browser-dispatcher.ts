@@ -90,7 +90,8 @@ export function createBrowserDispatcher<Commands extends CommandMap = AnyCommand
     let reachedDocument = false
     for (const target of event.composedPath()) {
       if (target === doc || target === doc.defaultView) reachedDocument = true
-      const node = isDomElement(target) ? attachedNode(target) : undefined
+      if (!isDomElement(target) || !target.isConnected || target.ownerDocument !== doc) continue
+      const node = attachedNode(target)
       if (node) return dispatcher.focus(node)
     }
     const documentRoot =

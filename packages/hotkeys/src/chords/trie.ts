@@ -1,4 +1,9 @@
-import { findStrokeCandidate, modifierMask, physicalSlot } from '../_stroke-candidates.js'
+import {
+  findStrokeCandidate,
+  logicalKeySlot,
+  modifierMask,
+  physicalSlot,
+} from '../_stroke-candidates.js'
 import { normalizeHotkey, parseHotkey } from '../parse.js'
 import type { StrokeCandidateInput } from '../_stroke-candidates.js'
 import type { KeymapBinding, KeymapPlatform } from './types.js'
@@ -41,7 +46,8 @@ function insertBinding<Payload>(
     node.descendants.push(binding)
     const parsed = parseHotkey(stroke, platform)
     const modifiers = modifierMask(parsed.alt, parsed.ctrl, parsed.meta, parsed.shift)
-    const strokeKey = parsed.code === undefined ? parsed.key : physicalSlot(parsed.code)
+    const strokeKey =
+      parsed.code === undefined ? logicalKeySlot(parsed.key) : physicalSlot(parsed.code)
     const edges = node.next.get(strokeKey) ?? []
     let edge = edges[modifiers]
     if (!edge)
