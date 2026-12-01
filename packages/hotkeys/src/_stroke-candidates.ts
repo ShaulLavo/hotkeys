@@ -32,13 +32,18 @@ export function physicalSlot(code: string): string {
 
 /**
  * Canonical slot key for logical bindings across trie insertion, trie lookup, and standalone
- * matching. Single-character case-folding maps `ß` and `ẞ` (and ASCII/Unicode letter pairs)
- * to the same slot while preserving accents and multi-character expansions like `İ`.
+ * matching. Single-code-point case-folding maps `ß`/`ẞ` and supplementary-plane letter pairs
+ * (`𐐀`/`𐐨`) to the same slot while preserving accents and multi-code-point expansions like `İ`.
  */
 export function logicalKeySlot(key: string): string {
+  if (key.length === 1) {
+    const code = key.charCodeAt(0)
+    if (code >= 97 && code <= 122) return key
+    if (code >= 65 && code <= 90) return String.fromCharCode(code + 32)
+  }
   if (!isSingleLetterKey(key)) return key
   const lower = key.toLowerCase()
-  return lower.length === 1 ? lower : key
+  return isSingleLetterKey(lower) ? lower : key
 }
 
 /**

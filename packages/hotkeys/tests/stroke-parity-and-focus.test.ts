@@ -181,6 +181,20 @@ describe('unified stroke-candidate parity across matchKeyInput, trieStep, Browse
       event: { key: 'ß', code: 'Minus' },
       expected: true,
     },
+    {
+      name: 'supplementary-plane Deseret uppercase 𐐀 binding matches lowercase 𐐨 identically',
+      binding: '𐐀' as Hotkey,
+      platform: 'linux',
+      event: { key: '𐐨', code: '' },
+      expected: true,
+    },
+    {
+      name: 'supplementary-plane Deseret lowercase 𐐨 binding matches uppercase 𐐀 identically',
+      binding: '𐐨' as Hotkey,
+      platform: 'linux',
+      event: { key: '𐐀', code: '' },
+      expected: true,
+    },
   ]
 
   it.each(parityCases)('$name', ({ binding, platform, event, expected }) => {
@@ -474,6 +488,78 @@ describe('HotkeyRegistry focus-tree, availability, and snapshot publication', ()
 
       handle.dispose()
       expect(snapshots).toHaveLength(3)
+    } finally {
+      subscription.unsubscribe()
+    }
+  })
+
+  it('preserves fallthrough when a declining callback registers or disposes an unrelated shortcut', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const olderF8 = vi.fn()
+    registry.register('F8', olderF8, {
+      platform: 'linux',
+      ignoreInputs: false,
+      conflictBehavior: 'allow',
+    })
+    const unrelatedF9 = registry.register('F9', vi.fn(), {
+      platform: 'linux',
+      ignoreInputs: false,
+    })
+    registry.register(
+      'F8',
+      () => {
+        unrelatedF9.dispose()
+        return false
+      },
+      { platform: 'linux', ignoreInputs: false, conflictBehavior: 'allow' },
+    )
+
+    const disposeEvent = makeEvent('keydown', { key: 'F8', code: 'F8' })
+    document.dispatchEvent(disposeEvent)
+    expect(olderF8).toHaveBeenCalledTimes(1)
+    expect(disposeEvent.defaultPrevented).toBe(true)
+
+    // Registering an unrelated shortcut inside a declining callback also preserves fallthrough.
+    registry.register(
+      'F8',
+      () => {
+        registry.register('F10', vi.fn(), { platform: 'linux', ignoreInputs: false })
+        return false
+      },
+      { platform: 'linux', ignoreInputs: false, conflictBehavior: 'allow' },
+    )
+
+    const registerEvent = makeEvent('keydown', { key: 'F8', code: 'F8' })
+    document.dispatchEvent(registerEvent)
+    expect(olderF8).toHaveBeenCalledTimes(2)
+    expect(registerEvent.defaultPrevented).toBe(true)
+  })
+
+  it('invalidates the live trie and cancels pending chords when a registration subscriber throws', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const singleF8 = vi.fn()
+    registry.register('F8', singleF8, { platform: 'linux', ignoreInputs: false })
+
+    let armFailure = false
+    const subscription = registry.registrations.subscribe(() => {
+      if (!armFailure) return
+      armFailure = false
+      // Dispatches F8 while F8 F9 is provisionally registered, rebuilding the trie and pending F8.
+      document.dispatchEvent(makeEvent('keydown', { key: 'F8', code: 'F8' }))
+      throw new Error('subscriber boom')
+    })
+
+    try {
+      armFailure = true
+      expect(() =>
+        registry.register(['F8', 'F9'], vi.fn(), { platform: 'linux', ignoreInputs: false }),
+      ).toThrow('subscriber boom')
+
+      // Rollback must cancel the provisional chord and invalidate the trie.
+      expect(registry.dispatcher.pending()).toBeNull()
+      document.dispatchEvent(makeEvent('keydown', { key: 'F8', code: 'F8' }))
+      expect(singleF8).toHaveBeenCalledTimes(1)
+      expect(registry.dispatcher.pending()).toBeNull()
     } finally {
       subscription.unsubscribe()
     }

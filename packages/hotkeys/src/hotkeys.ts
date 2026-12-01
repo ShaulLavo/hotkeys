@@ -170,7 +170,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     dirty = false
     const keymap: KeymapEntry[] = []
     for (const entry of entries.values()) {
-      if (entry.options.enabled === false || entry.options.eventType === 'keyup') continue
+      if (!inKeymap(entry.options)) continue
       keymap.push({
         keys: entry.strokes,
         command: entry.id,
@@ -183,7 +183,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   function publish(invalidateKeymap = true) {
     if (invalidateKeymap) {
       dirty = true
-      dispatcher.cancel('superseded')
+      if (dispatcher.pending() !== null) dispatcher.cancel('superseded')
     }
     const views = new Map<string, HotkeyRegistrationView>()
     for (const entry of entries.values()) views.set(entry.id, view(entry))
@@ -288,17 +288,18 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       options: resolvedOptions,
       release: () => {},
     }
+    const entryInKeymap = inKeymap(resolvedOptions)
     try {
       entries.set(id, entry)
       if (resolvedOptions.eventType === 'keyup') keyups.add(entry)
       entry.release = root.handle(id, ({ source, input }) =>
         source ? run(entry, source, input) : false,
       )
-      publish(conflictRemovedKeymap || inKeymap(resolvedOptions))
+      publish(conflictRemovedKeymap || entryInKeymap)
     } catch (error) {
       removeEntry(id)
       try {
-        publish(conflictRemovedKeymap)
+        publish(conflictRemovedKeymap || entryInKeymap)
       } catch {
         // Preserve the acquisition error if a cleanup observer also throws.
       }
