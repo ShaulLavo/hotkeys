@@ -73,7 +73,7 @@ test('a publishing failure releases the new registration and its command handler
   expect(callback).not.toHaveBeenCalled()
 })
 
-test('acquisition cleanup preserves existing unrelated registrations and counters', () => {
+test('acquisition cleanup preserves existing unrelated registrations', () => {
   const hotkeys = setup()
   const existingCallback = vi.fn()
   const existing = hotkeys.register('F7', existingCallback, { meta: { name: 'keep' } })
@@ -88,7 +88,7 @@ test('acquisition cleanup preserves existing unrelated registrations and counter
   observer.unsubscribe()
   expect(Array.from(hotkeys.registrations.state.keys())).toEqual([existing.id])
   expect(hotkeys.registrations.state.get(existing.id)).toMatchObject({
-    triggerCount: 1,
+    id: existing.id,
     options: { meta: { name: 'keep' } },
   })
   expect(existing.isActive).toBe(true)

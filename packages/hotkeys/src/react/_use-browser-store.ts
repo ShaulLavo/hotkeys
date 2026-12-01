@@ -1,6 +1,6 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
-interface ReadableStore<State> {
+export interface ReadableStore<State> {
   get(): State
   subscribe(listener: () => void): { unsubscribe(): void }
 }
@@ -35,5 +35,24 @@ export function useBrowserStore<State, Selection>(
     source.subscribe,
     () => select(source.getSnapshot()),
     () => select(serverState),
+  )
+}
+
+/** Subscribes to a component-owned store via `useSyncExternalStore`. */
+export function useStoreSelector<State, Selection>(
+  store: ReadableStore<State>,
+  select: (state: State) => Selection,
+): Selection {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const subscription = store.subscribe(onChange)
+      return () => subscription.unsubscribe()
+    },
+    [store],
+  )
+  return useSyncExternalStore(
+    subscribe,
+    () => select(store.get()),
+    () => select(store.get()),
   )
 }

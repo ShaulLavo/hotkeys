@@ -1,5 +1,6 @@
 import { requireShortcut } from './shortcut.js'
-import { Store } from '@tanstack/store'
+import { createStore, readonlyStore } from './_store.js'
+import type { ReadonlyStore } from './_store.js'
 import { createBrowserDispatcher } from './adapters/browser-dispatcher.js'
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
 import { isRecordingEvent } from './_recording-guard.js'
@@ -56,7 +57,6 @@ export interface HotkeyRegistrationView {
   readonly strokes: readonly ParsedHotkey[]
   readonly options: Readonly<Omit<HotkeyOptions, 'meta'> & { meta?: Readonly<HotkeyMeta> }>
   readonly target: Target
-  readonly triggerCount: number
 }
 export interface HotkeyRegistration {
   /** Settable, so a component can swap its callback without registering again. */
@@ -85,12 +85,14 @@ export type HotkeyRegistry = {
     callback: HotkeyCallback,
     options?: HotkeyOptions,
   ) => HotkeyRegistrationHandle
-  /** Views for devtools and palettes; changes on register, unregister, option change and trigger. */
-  readonly registrations: Store<ReadonlyMap<string, HotkeyRegistrationView>>
+  /** Views for devtools and palettes; published on register, unregister, option change, and dispose. */
+  readonly registrations: ReadonlyStore<ReadonlyMap<string, HotkeyRegistrationView>>
   /** Runs a registration's callback without a key, as devtools do. */
   readonly trigger: (id: string) => boolean
   /** The dispatcher underneath, for hosts that add focus nodes or read pending chords. */
   readonly dispatcher: BrowserDispatcher
+  /** Root focus node attached to `document.documentElement` for hosting child focus scopes. */
+  readonly rootNode: FocusNode<KeyboardEvent>
   readonly dispose: () => void
   readonly [Symbol.dispose]: () => void
 }
@@ -108,7 +110,6 @@ type Registration = {
   options: HotkeyOptions
   /** Removes the command handler, which holds the callback. */
   release: () => void
-  triggerCount: number
   view?: HotkeyRegistrationView
 }
 
@@ -127,10 +128,12 @@ export type HotkeyRegistryOptions = {
 
 export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): HotkeyRegistry {
   const doc = options.document ?? document
+  const platform = detectPlatform()
   const entries = new Map<string, Registration>()
   const keyups = new Set<Registration>()
   const firedKeys = new Set<Registration>()
-  const registrations = new Store<ReadonlyMap<string, HotkeyRegistrationView>>(new Map())
+  const registrationsStore = createStore<ReadonlyMap<string, HotkeyRegistrationView>>(new Map())
+  const registrations = readonlyStore(registrationsStore)
   let dirty = false
   let disposed = false
   // Listening before the dispatcher does: it swallows the release of a key it claimed.
@@ -139,13 +142,15 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     root: doc,
     capture: options.capture,
     // Registrations carry explicit modifiers; the dispatcher's own `Mod` is never used.
-    platform: detectPlatform(),
+    platform,
     ...(options.timeoutMs !== undefined && { timeoutMs: options.timeoutMs }),
     beforeKey: syncKeymap,
     // Filters apply before a prefix pends, so a chord no registration can take leaves the key alone.
+    // Non-registry commands (for example hosted child FocusNode packs) stay available.
     isAvailable: (binding, event) => {
-      const entry = binding.command === null ? undefined : entries.get(binding.command)
-      return entry !== undefined && accepts(entry, event)
+      if (binding.command === null) return true
+      const entry = entries.get(binding.command)
+      return entry === undefined ? true : accepts(entry, event)
     },
   })
   dispatcher.observeKeys({
@@ -156,6 +161,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     },
   })
   const root: FocusNode<KeyboardEvent> = dispatcher.createNode()
+  if (doc.documentElement) dispatcher.attachElement(root, doc.documentElement)
   dispatcher.focus(root)
 
   function syncKeymap() {
@@ -177,14 +183,11 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     if (invalidateKeymap) dirty = true
     const views = new Map<string, HotkeyRegistrationView>()
     for (const entry of entries.values()) views.set(entry.id, view(entry))
-    registrations.setState(() => views)
+    registrationsStore.setState(() => views)
   }
   function fire(entry: Registration, event: KeyboardEvent) {
     const { hotkey: shortcut, parsed: strokes } = entry
     if (entry.options.eventType !== 'keyup') firedKeys.add(entry)
-    entry.triggerCount += 1
-    entry.view = undefined
-    registrations.setState((previous) => new Map(previous).set(entry.id, view(entry)))
     return entry.callback(event, { shortcut, strokes, stroke: strokes.at(-1)! })
   }
   function accepts(entry: Registration, event: KeyboardEvent): boolean {
@@ -209,22 +212,28 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   }
   function resetReleased(event: KeyboardEvent) {
     if (!firedKeys.size) return
-    const input = keyInputFromKeyboardEvent(event)
-    if (isModifierKey(input.key)) {
+    const defaultInput = keyInputFromKeyboardEvent(event, platform)
+    if (isModifierKey(defaultInput.key)) {
       firedKeys.clear()
       return
     }
     for (const entry of firedKeys) {
+      const resolvedPlatform = entry.options.platform ?? platform
+      const input =
+        resolvedPlatform === platform
+          ? defaultInput
+          : keyInputFromKeyboardEvent(event, resolvedPlatform)
       if (releases(entry.parsed.at(-1)!, input)) firedKeys.delete(entry)
     }
   }
   function runKeyUp(entry: Registration, event: KeyboardEvent): boolean {
     if (entry.options.enabled === false || entry.strokes.length !== 1) return false
+    const resolvedPlatform = entry.options.platform ?? platform
     const input = {
-      ...keyInputFromKeyboardEvent(event, entry.options.platform),
+      ...keyInputFromKeyboardEvent(event, resolvedPlatform),
       type: 'keydown' as const,
     }
-    if (!matchesKeyInput(input, entry.parsed[0]!, entry.options.platform) || !accepts(entry, event))
+    if (!matchesKeyInput(input, entry.parsed[0]!, resolvedPlatform) || !accepts(entry, event))
       return false
     if (fire(entry, event) === false) return false
     if (entry.options.preventDefault !== false) event.preventDefault()
@@ -268,7 +277,6 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       configuredOptions,
       options: resolvedOptions,
       release: () => {},
-      triggerCount: 0,
     }
     try {
       entries.set(id, entry)
@@ -420,7 +428,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       entries.clear()
       keyups.clear()
       firedKeys.clear()
-      registrations.setState(() => new Map())
+      registrationsStore.setState(() => new Map())
     }
   }
   const registry: HotkeyRegistry = {
@@ -428,6 +436,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     registrations,
     trigger,
     dispatcher,
+    rootNode: root,
     dispose,
     [Symbol.dispose]: dispose,
   }
@@ -441,7 +450,6 @@ function view(entry: Registration): HotkeyRegistrationView {
     strokes: entry.parsed,
     options: entry.options,
     target: entry.target,
-    triggerCount: entry.triggerCount,
   }))
 }
 

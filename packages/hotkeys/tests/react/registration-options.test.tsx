@@ -101,7 +101,7 @@ test.each(identityCases)(
     rerender({ binding: next })
 
     expect(registry.registrations.state.has(original.id)).toBe(true)
-    expect(registry.registrations.state.get(original.id)?.triggerCount).toBe(1)
+    expect(registry.registrations.state.get(original.id)?.id).toBe(original.id)
     dispatch(document, key, event)
     expect(later).toHaveBeenCalledTimes(2)
     expect(callback).toHaveBeenCalledOnce()

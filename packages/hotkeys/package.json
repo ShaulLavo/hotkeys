@@ -1,6 +1,6 @@
 {
   "name": "@shaulavo/hotkeys",
-  "version": "0.0.5",
+  "version": "0.1.0",
   "description": "Keyboard shortcut registration, chords, context-aware keymaps, display formatting, and optional React hooks for browser and terminal apps.",
   "keywords": [
     "browser",
@@ -66,11 +66,7 @@
     "format:check": "oxfmt --check .",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@tanstack/store": "^0.11.1"
-  },
   "devDependencies": {
-    "@tanstack/react-store": "^0.11.1",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.0.0",
@@ -82,14 +78,10 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@tanstack/react-store": "^0.11.1",
     "react": ">=19.2.0",
     "react-dom": ">=19.2.0"
   },
   "peerDependenciesMeta": {
-    "@tanstack/react-store": {
-      "optional": true
-    },
     "react": {
       "optional": true
     },

@@ -52,38 +52,33 @@ const reentrantBindings = (['Mod+S', 'Control+S'] as const).flatMap((keys) =>
 )
 
 test.each(reentrantBindings)(
-  '$method from a trigger subscriber preserves the triggering $keys callback metadata',
+  '$method from a firing callback preserves the triggering $keys callback metadata',
   ({ keys, method }) => {
     const hotkeys = setup()
-    const callback = vi.fn()
-    const handle = hotkeys.register(keys, callback, { platform: 'linux' })
-    const before = hotkeys.registrations.state.get(handle.id)!
     let updated = false
-    const subscription = hotkeys.registrations.subscribe(() => {
-      if (updated || hotkeys.registrations.state.get(handle.id)?.triggerCount !== 1) return
+    const callback = vi.fn((_event: KeyboardEvent, _context: unknown) => {
+      if (updated) return
       updated = true
       handle[method]({ platform: 'mac' })
     })
-    try {
-      press(document, 's', { ctrlKey: true })
-      expect(callback.mock.lastCall?.[1]).toEqual({
-        shortcut: before.hotkey,
-        strokes: before.strokes,
-        stroke: before.strokes.at(-1),
-      })
-      const after = hotkeys.registrations.state.get(handle.id)!
-      expect(after.options.platform).toBe('mac')
-      const adaptive = keys === 'Mod+S'
-      press(document, 's', { ctrlKey: !adaptive, metaKey: adaptive })
-      expect(callback).toHaveBeenCalledTimes(2)
-      expect(callback.mock.lastCall?.[1]).toEqual({
-        shortcut: after.hotkey,
-        strokes: after.strokes,
-        stroke: after.strokes.at(-1),
-      })
-    } finally {
-      subscription.unsubscribe()
-    }
+    const handle = hotkeys.register(keys, callback, { platform: 'linux' })
+    const before = hotkeys.registrations.state.get(handle.id)!
+    press(document, 's', { ctrlKey: true })
+    expect(callback.mock.lastCall?.[1]).toEqual({
+      shortcut: before.hotkey,
+      strokes: before.strokes,
+      stroke: before.strokes.at(-1),
+    })
+    const after = hotkeys.registrations.state.get(handle.id)!
+    expect(after.options.platform).toBe('mac')
+    const adaptive = keys === 'Mod+S'
+    press(document, 's', { ctrlKey: !adaptive, metaKey: adaptive })
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect(callback.mock.lastCall?.[1]).toEqual({
+      shortcut: after.hotkey,
+      strokes: after.strokes,
+      stroke: after.strokes.at(-1),
+    })
   },
 )
 
@@ -116,7 +111,6 @@ test('setOptions remains a patch while replaceOptions restores omitted behavior 
   const view = hotkeys.registrations.state.get(handle.id)!
   expect(view.target).toBe(document)
   expect(view.options.meta).toBeUndefined()
-  expect(view.triggerCount).toBe(1)
   expect(press(second, 'F8').defaultPrevented).toBe(true)
   expect(callback).toHaveBeenCalledTimes(2)
   expect(handle.isActive).toBe(true)
@@ -228,7 +222,6 @@ test.each(platformCases)(
     handle.setOptions({ platform: 'mac' })
     const after = hotkeys.registrations.state.get(handle.id)!
     expect(after.id).toBe(before.id)
-    expect(after.triggerCount).toBe(1)
     expect(after.options.platform).toBe('mac')
     expect(after.strokes.every((stroke) => stroke.meta && !stroke.ctrl)).toBe(true)
     expect(handle.callback).toBe(callback)
@@ -240,7 +233,7 @@ test.each(platformCases)(
     expect(callback.mock.lastCall?.[1].stroke).toMatchObject({ meta: true, ctrl: false })
     expect(hotkeys.trigger(handle.id)).toBe(true)
     expect(callback.mock.lastCall?.[0].metaKey).toBe(true)
-    expect(hotkeys.registrations.state.get(handle.id)?.triggerCount).toBe(3)
+    expect(callback).toHaveBeenCalledTimes(3)
   },
 )
 
@@ -313,7 +306,6 @@ test('retargeting updates filtering and re-arms requireReset without replacing i
   const view = hotkeys.registrations.state.get(handle.id)!
   expect(view.target).toBe(second)
   expect(view.options.target).toBe(second)
-  expect(view.triggerCount).toBe(1)
   press(first, 'F8')
   expect(callback).toHaveBeenCalledOnce()
   press(second, 'F8')
@@ -508,7 +500,7 @@ test.each(['metadata', 'conflict policy', 'equivalent defaults'] as const)(
   },
 )
 
-test('metadata replacement preserves requireReset and its trigger count', () => {
+test('metadata replacement preserves requireReset', () => {
   const hotkeys = setup()
   const callback = vi.fn()
   const handle = hotkeys.register('F8', callback, { requireReset: true, meta: { name: 'old' } })
@@ -516,7 +508,6 @@ test('metadata replacement preserves requireReset and its trigger count', () => 
   handle.replaceOptions({ requireReset: true })
   press(document, 'F8', { repeat: true })
   expect(callback).toHaveBeenCalledOnce()
-  expect(hotkeys.registrations.state.get(handle.id)?.triggerCount).toBe(1)
   expect(hotkeys.registrations.state.get(handle.id)?.options.meta).toBeUndefined()
 })
 

@@ -135,7 +135,6 @@ it('publishes metadata changes without interrupting a pending chord', () => {
   expect(hotkeys.registrations.state.get(handle.id)?.options.meta).toEqual({ name: 'new' })
   expect(press(document, 'h').defaultPrevented).toBe(true)
   expect(callback).toHaveBeenCalledOnce()
-  expect(hotkeys.registrations.state.get(handle.id)?.triggerCount).toBe(1)
 })
 
 it('preserves an unsynchronized keymap during metadata-only updates', () => {
@@ -228,12 +227,18 @@ it('leaves requireReset shortcuts inactive after disposal', () => {
   expect(hotkeys.registrations.state.size).toBe(0)
 })
 
-it('stops firing after unregister and counts triggers in the view', () => {
+it('stops firing after unregister without republishing on trigger', () => {
   const callback = vi.fn()
   const hotkeys = setup()
   const handle = hotkeys.register('Control+U', callback)
+  const snapshotBefore = hotkeys.registrations.getSnapshot()
+  const notifications = vi.fn()
+  const subscription = hotkeys.registrations.subscribe(notifications)
   press(document, 'u', { ctrlKey: true })
-  expect(hotkeys.registrations.state.get(handle.id)?.triggerCount).toBe(1)
+  expect(callback).toHaveBeenCalledOnce()
+  expect(notifications).not.toHaveBeenCalled()
+  expect(hotkeys.registrations.getSnapshot()).toBe(snapshotBefore)
+  subscription.unsubscribe()
   handle.dispose()
   press(document, 'u', { ctrlKey: true })
   expect(callback).toHaveBeenCalledOnce()

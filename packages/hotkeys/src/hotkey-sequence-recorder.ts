@@ -1,4 +1,5 @@
-import { Store } from '@tanstack/store'
+import { createStore, readonlyStore } from './_store.js'
+import type { ReadonlyStore } from './_store.js'
 import { findHotkeyConflicts } from './conflicts.js'
 import { beginRecording, captureRecordingEvent, endRecording } from './_recording-guard.js'
 import { chordRejection, hotkeyChordFromKeydown } from './_recorder-chord.js'
@@ -98,11 +99,13 @@ function resolvedCommitOnEnter(options: HotkeySequenceRecorderOptions): boolean 
  * **Backspace/Delete** to remove the last step or clear when empty.
  */
 export class HotkeySequenceRecorder {
-  readonly store: Store<HotkeySequenceRecorderState> = new Store<HotkeySequenceRecorderState>({
+  #store = createStore<HotkeySequenceRecorderState>({
     isRecording: false,
     steps: [],
     recordedSequence: null,
   })
+
+  readonly store: ReadonlyStore<HotkeySequenceRecorderState> = readonlyStore(this.#store)
 
   #keydownHandler: ((event: KeyboardEvent) => void) | null = null
   #options: HotkeySequenceRecorderOptions
@@ -168,7 +171,7 @@ export class HotkeySequenceRecorder {
 
   /** Publishes edited steps while preserving the remaining recorder state. */
   #patchSteps(updater: (prev: RecordedSequence) => RecordedSequence): void {
-    this.store.setState((s) => ({
+    this.#store.setState((s) => ({
       ...s,
       steps: updater(s.steps),
     }))
@@ -183,7 +186,7 @@ export class HotkeySequenceRecorder {
     this.#clearIdleTimer()
     this.#events = []
     beginRecording(this)
-    this.store.setState(() => ({
+    this.#store.setState(() => ({
       isRecording: true,
       steps: [],
       recordedSequence: null,
@@ -336,7 +339,7 @@ export class HotkeySequenceRecorder {
     }
     this.#clearIdleTimer()
 
-    this.store.setState(() => ({
+    this.#store.setState(() => ({
       isRecording: false,
       steps: [],
       recordedSequence: sequence,
@@ -354,7 +357,7 @@ export class HotkeySequenceRecorder {
       this.#keydownHandler = null
     }
     this.#clearIdleTimer()
-    this.store.setState(() => ({
+    this.#store.setState(() => ({
       isRecording: false,
       steps: [],
       recordedSequence: null,

@@ -99,6 +99,7 @@ export type {
   BrowserKeyObserver,
   HostedBrowserDispatcher,
 } from './adapters/browser-dispatcher.js'
+export type { ReadonlyStore, StoreSubscription } from './_store.js'
 export { createHotkeyRegistry, getHotkeyRegistry, registerHotkey } from './hotkeys.js'
 export type {
   HotkeyOptions,

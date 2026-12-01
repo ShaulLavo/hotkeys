@@ -1,4 +1,5 @@
-import { Store } from '@tanstack/store'
+import { createStore, readonlyStore } from './_store.js'
+import type { ReadonlyStore } from './_store.js'
 import { MODIFIER_KEYS, normalizeKeyName } from './constants.js'
 
 /**
@@ -38,8 +39,8 @@ function getDefaultKeyStateTrackerState(): KeyStateTrackerState {
  * - Complex chord detection
  *
  * State Management:
- * - Uses TanStack Store for reactive state management
- * - State can be accessed via `tracker.store.state` when using the class directly
+ * - Exposes a subscribable snapshot store via `tracker.store`
+ * - State can be accessed via `tracker.store.state` or `tracker.store.getSnapshot()`
  * - When using framework adapters (React), use `useHeldKeys` and `useHeldKeyCodes` hooks for reactive state
  *
  * @example
@@ -49,8 +50,8 @@ function getDefaultKeyStateTrackerState(): KeyStateTrackerState {
  * // Access state directly
  * console.log(tracker.store.state.heldKeys) // ['Control', 'Shift']
  *
- * // Subscribe to changes with TanStack Store
- * const unsubscribe = tracker.store.subscribe(() => {
+ * // Subscribe to changes
+ * const subscription = tracker.store.subscribe(() => {
  *   console.log('Currently held:', tracker.store.state.heldKeys)
  * })
  *
@@ -59,17 +60,19 @@ function getDefaultKeyStateTrackerState(): KeyStateTrackerState {
  * console.log(tracker.isKeyHeld('Control')) // true
  *
  * // Cleanup
- * unsubscribe()
+ * subscription.unsubscribe()
  * ```
  */
 export class KeyStateTracker {
   static #instance: KeyStateTracker | null = null
 
+  #store = createStore<KeyStateTrackerState>(getDefaultKeyStateTrackerState())
+
   /**
-   * The TanStack Store instance containing the tracker state.
-   * Use this to subscribe to state changes or access current state.
+   * Subscribable store containing the tracker state.
+   * Use this to subscribe to state changes or read the current snapshot.
    */
-  readonly store: Store<KeyStateTrackerState> = new Store(getDefaultKeyStateTrackerState())
+  readonly store: ReadonlyStore<KeyStateTrackerState> = readonlyStore(this.#store)
 
   #heldEntries: Map<string, { key: string; code: string }> = new Map()
   #keydownListener: ((event: KeyboardEvent) => void) | null = null
@@ -174,7 +177,7 @@ export class KeyStateTracker {
       codes.set(key, code)
       if (code) activeCodes.push(code)
     }
-    this.store.setState(() => ({
+    this.#store.setState(() => ({
       heldKeys: Array.from(keys),
       heldCodes: Object.fromEntries(codes),
       activeCodes,

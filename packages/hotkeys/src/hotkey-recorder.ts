@@ -1,4 +1,5 @@
-import { Store } from '@tanstack/store'
+import { createStore, readonlyStore } from './_store.js'
+import type { ReadonlyStore } from './_store.js'
 import { findHotkeyConflicts } from './conflicts.js'
 import { beginRecording, captureRecordingEvent, endRecording } from './_recording-guard.js'
 import { chordRejection, hotkeyChordFromKeydown } from './_recorder-chord.js'
@@ -50,9 +51,9 @@ export interface HotkeyRecorderOptions extends RecorderOptions {
  * Escape to cancel or Backspace/Delete to clear.
  *
  * State Management:
- * - Uses TanStack Store for reactive state management
- * - State can be accessed via `recorder.store.state` when using the class directly
- * - When using framework adapters (React), use `useSelector` hooks for reactive state
+ * - Exposes a subscribable snapshot store via `recorder.store`
+ * - State can be accessed via `recorder.store.state` or `recorder.store.getSnapshot()`
+ * - When using framework adapters (React), use `useHotkeyRecorder` for reactive state
  *
  * @example
  * ```ts
@@ -71,25 +72,27 @@ export interface HotkeyRecorderOptions extends RecorderOptions {
  * // Access state directly
  * console.log(recorder.store.state.isRecording) // true
  *
- * // Subscribe to changes with TanStack Store
- * const unsubscribe = recorder.store.subscribe(() => {
+ * // Subscribe to changes
+ * const subscription = recorder.store.subscribe(() => {
  *   console.log('Recording:', recorder.store.state.isRecording)
  * })
  *
  * // Cleanup
  * recorder.dispose()
- * unsubscribe()
+ * subscription.unsubscribe()
  * ```
  */
 export class HotkeyRecorder {
-  /**
-   * The TanStack Store instance containing the recorder state.
-   * Use this to subscribe to state changes or access current state.
-   */
-  readonly store: Store<HotkeyRecorderState> = new Store<HotkeyRecorderState>({
+  #store = createStore<HotkeyRecorderState>({
     isRecording: false,
     recordedHotkey: null,
   })
+
+  /**
+   * Subscribable store containing the recorder state.
+   * Use this to subscribe to state changes or read the current snapshot.
+   */
+  readonly store: ReadonlyStore<HotkeyRecorderState> = readonlyStore(this.#store)
 
   #keydownHandler: ((event: KeyboardEvent) => void) | null = null
   #options: HotkeyRecorderOptions
@@ -127,7 +130,7 @@ export class HotkeyRecorder {
 
     beginRecording(this)
     // Update store state
-    this.store.setState(() => ({
+    this.#store.setState(() => ({
       isRecording: true,
       recordedHotkey: null,
     }))
@@ -235,7 +238,7 @@ export class HotkeyRecorder {
       }
 
       // Update store state immediately
-      this.store.setState(() => ({
+      this.#store.setState(() => ({
         isRecording: false,
         recordedHotkey: finalHotkey,
       }))
@@ -262,7 +265,7 @@ export class HotkeyRecorder {
     }
 
     // Update store state
-    this.store.setState(() => ({
+    this.#store.setState(() => ({
       isRecording: false,
       recordedHotkey: null,
     }))

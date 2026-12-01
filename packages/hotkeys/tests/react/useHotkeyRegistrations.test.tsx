@@ -87,7 +87,7 @@ describe('useHotkeyRegistrations', () => {
     expect(hotkeyView).toHaveProperty('options')
     expect(hotkeyView).toHaveProperty('strokes')
     expect(hotkeyView).toHaveProperty('target')
-    expect(hotkeyView).toHaveProperty('triggerCount')
+    expect(hotkeyView).not.toHaveProperty('triggerCount')
   })
 
   it('should update reactively when hotkey registrations are added', () => {
@@ -186,20 +186,30 @@ describe('useHotkeyRegistrations', () => {
     expect(result.current.sequences).toBe(previous.sequences)
   })
 
-  it('preserves partition order while publishing options, counts and removals', () => {
+  it('preserves partition order on option updates and removals without republishing on trigger', () => {
     const registry = getHotkeyRegistry()
+    const sequenceCallback = vi.fn()
     const firstSequence = registry.register(['D', 'D'], vi.fn())
     const firstHotkey = registry.register('Escape', vi.fn())
-    const secondSequence = registry.register(['G', 'G'], vi.fn())
+    const secondSequence = registry.register(['G', 'G'], sequenceCallback)
     const secondHotkey = registry.register('S', vi.fn())
     const { result } = renderHook(() => useHotkeyRegistrations())
     const previous = result.current
 
     act(() => {
       firstHotkey.setOptions({ meta: { name: 'Close' }, enabled: false })
+    })
+    const afterOptionUpdate = result.current
+    const snapshotBeforeTrigger = registry.registrations.getSnapshot()
+
+    act(() => {
       registry.trigger(secondSequence.id)
     })
 
+    expect(sequenceCallback).toHaveBeenCalledOnce()
+    expect(registry.registrations.getSnapshot()).toBe(snapshotBeforeTrigger)
+    expect(result.current.hotkeys).toBe(afterOptionUpdate.hotkeys)
+    expect(result.current.sequences).toBe(afterOptionUpdate.sequences)
     expect(result.current.hotkeys.map((view) => view.id)).toEqual([firstHotkey.id, secondHotkey.id])
     expect(result.current.sequences.map((view) => view.id)).toEqual([
       firstSequence.id,
@@ -207,9 +217,7 @@ describe('useHotkeyRegistrations', () => {
     ])
     expect(result.current.hotkeys[0]!.options.meta?.name).toBe('Close')
     expect(result.current.hotkeys[0]!.options.enabled).toBe(false)
-    expect(result.current.sequences[1]!.triggerCount).toBe(1)
     expect(previous.hotkeys[0]!.options.meta).toBeUndefined()
-    expect(previous.sequences[1]!.triggerCount).toBe(0)
 
     act(() => {
       firstHotkey.dispose()

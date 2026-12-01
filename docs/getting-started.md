@@ -10,10 +10,10 @@ Install `@shaulavo/hotkeys`. Requires Node `>=24`.
 bun add @shaulavo/hotkeys
 ```
 
-If you use `@shaulavo/hotkeys/react`, install the optional peer dependencies (`react >=19.2.0`, `react-dom >=19.2.0`, and `@tanstack/react-store ^0.11.1`).
+If you use `@shaulavo/hotkeys/react`, install the optional peer dependencies (`react >=19.2.0` and `react-dom >=19.2.0`).
 
 ```bash
-bun add react react-dom @tanstack/react-store
+bun add react react-dom
 ```
 
 ## Build a typed focus-aware React workspace
@@ -99,7 +99,7 @@ Normalize with `normalizeHotkey` using the mode you need:
 - `mode: 'resolved'` resolves `Mod` for the target platform, suited for runtime comparison and pending-chord labels.
 - `mode: 'adaptive'` folds the platform's primary modifier into `Mod` for portable settings.
 
-In React, pass a stable `id` on each row of `useHotkeys`. Reordering rows keeps the existing registration handle and `triggerCount`. Rebinding the same `id` to new keys replaces the old handle cleanly. `useHotkeys` accepts both single-stroke `hotkey` entries and multi-stroke `sequence` entries in one list.
+In React, pass a stable `id` on each row of `useHotkeys`. Reordering rows keeps the existing registration handle. Rebinding the same `id` to new keys replaces the old handle cleanly. `useHotkeys` accepts both single-stroke `hotkey` entries and multi-stroke `sequence` entries in one list.
 
 ```tsx
 import { useState } from 'react'

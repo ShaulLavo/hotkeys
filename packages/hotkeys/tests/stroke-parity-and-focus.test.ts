@@ -1,0 +1,375 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { buildKeymapTrie, trieStep } from '../src/adapter/index.js'
+import {
+  createBrowserDispatcher,
+  createHotkeyRegistry,
+  createKeyInput,
+  keyInputFromKeyboardEvent,
+  matchesKeyInput,
+} from '../src/index.js'
+import type { Hotkey, HotkeyRegistry, KeyInput, Platform } from '../src/index.js'
+
+const disposers: Array<() => void> = []
+
+afterEach(() => {
+  while (disposers.length) disposers.pop()!()
+  document.body.innerHTML = ''
+})
+
+function track<T extends { dispose: () => void }>(resource: T): T {
+  disposers.push(() => resource.dispose())
+  return resource
+}
+
+function makeEvent(
+  type: 'keydown' | 'keyup',
+  init: {
+    key: string
+    code: string
+    ctrlKey?: boolean
+    altKey?: boolean
+    shiftKey?: boolean
+    metaKey?: boolean
+    isComposing?: boolean
+    altGraph?: boolean
+  },
+): KeyboardEvent {
+  const event = new KeyboardEvent(type, {
+    key: init.key,
+    code: init.code,
+    ctrlKey: init.ctrlKey ?? false,
+    altKey: init.altKey ?? false,
+    shiftKey: init.shiftKey ?? false,
+    metaKey: init.metaKey ?? false,
+    isComposing: init.isComposing ?? false,
+    bubbles: true,
+    cancelable: true,
+  })
+  if (init.altGraph !== undefined) {
+    Object.defineProperty(event, 'getModifierState', {
+      value: (modifier: string) => modifier === 'AltGraph' && init.altGraph,
+    })
+  }
+  return event
+}
+
+describe('unified stroke-candidate parity across matchKeyInput, trieStep, BrowserDispatcher, and HotkeyRegistry keyup', () => {
+  const parityCases: ReadonlyArray<{
+    readonly name: string
+    readonly binding: Hotkey
+    readonly platform: Platform
+    readonly event: Parameters<typeof makeEvent>[1]
+    readonly expected: boolean
+  }> = [
+    {
+      name: 'macOS WebKit Option reporting AltGraph still matches Alt+A',
+      binding: 'Alt+A',
+      platform: 'mac',
+      event: { key: 'å', code: 'KeyA', altKey: true, altGraph: true },
+      expected: true,
+    },
+    {
+      name: 'Windows AltGr suppresses synthetic Control+Alt on Control+Alt+Q',
+      binding: 'Control+Alt+Q',
+      platform: 'windows',
+      event: { key: '@', code: 'KeyQ', ctrlKey: true, altKey: true, altGraph: true },
+      expected: false,
+    },
+    {
+      name: 'Windows AltGr matches produced glyph @',
+      binding: '@' as Hotkey,
+      platform: 'windows',
+      event: { key: '@', code: 'KeyQ', ctrlKey: true, altKey: true, altGraph: true },
+      expected: true,
+    },
+    {
+      name: 'Numpad digit positional fallback when NumLock is off (Clear -> 5)',
+      binding: 'Control+5',
+      platform: 'linux',
+      event: { key: 'Clear', code: 'Numpad5', ctrlKey: true },
+      expected: true,
+    },
+    {
+      name: 'NumpadAdd positional fallback',
+      binding: 'Control++' as Hotkey,
+      platform: 'linux',
+      event: { key: 'Dead', code: 'NumpadAdd', ctrlKey: true },
+      expected: true,
+    },
+    {
+      name: 'NumpadEnter positional fallback',
+      binding: 'Control+Enter',
+      platform: 'linux',
+      event: { key: 'Dead', code: 'NumpadEnter', ctrlKey: true },
+      expected: true,
+    },
+    {
+      name: 'Space positional fallback for macOS Option+Space NBSP',
+      binding: 'Alt+Space',
+      platform: 'mac',
+      event: { key: '\u00a0', code: 'Space', altKey: true },
+      expected: true,
+    },
+    {
+      name: 'exact physical [Code] matches across layouts',
+      binding: 'Control+[KeyS]' as Hotkey,
+      platform: 'linux',
+      event: { key: 'r', code: 'KeyS', ctrlKey: true },
+      expected: true,
+    },
+    {
+      name: 'non-QWERTY ASCII letter does not fall back to physical key position',
+      binding: 'Mod+B',
+      platform: 'mac',
+      event: { key: 'x', code: 'KeyB', metaKey: true },
+      expected: false,
+    },
+    {
+      name: 'non-QWERTY ASCII letter matches its layout key',
+      binding: 'Mod+X',
+      platform: 'mac',
+      event: { key: 'x', code: 'KeyB', metaKey: true },
+      expected: true,
+    },
+    {
+      name: 'composing Process+KeyA never falls back to A',
+      binding: 'A',
+      platform: 'linux',
+      event: { key: 'Process', code: 'KeyA', isComposing: true },
+      expected: false,
+    },
+    {
+      name: 'composing Process+NumpadEnter never falls back to Enter',
+      binding: 'Enter',
+      platform: 'linux',
+      event: { key: 'Process', code: 'NumpadEnter', isComposing: true },
+      expected: false,
+    },
+    {
+      name: 'composing Process+Space never falls back to Space',
+      binding: 'Space',
+      platform: 'linux',
+      event: { key: 'Process', code: 'Space', isComposing: true },
+      expected: false,
+    },
+    {
+      name: 'composing Dead+KeyE never falls back to E',
+      binding: 'Alt+E',
+      platform: 'mac',
+      event: { key: 'Dead', code: 'KeyE', altKey: true, isComposing: true },
+      expected: false,
+    },
+  ]
+
+  it.each(parityCases)('$name', ({ binding, platform, event, expected }) => {
+    const keydown = makeEvent('keydown', event)
+    const input = keyInputFromKeyboardEvent(keydown, platform)
+
+    // 1. matchKeyInput
+    expect(matchesKeyInput(input, binding, platform)).toBe(expected)
+
+    // 2. trieStep
+    const trie = buildKeymapTrie([{ chord: [binding], payload: 'hit' }], platform)
+    expect(trieStep(trie, input)?.node.candidates[0]?.payload === 'hit').toBe(expected)
+
+    // 3. BrowserDispatcher
+    const dispatched = vi.fn()
+    const dispatcher = createBrowserDispatcher({
+      root: document,
+      platform,
+      keymap: [{ keys: binding, command: 'hit' }],
+    })
+    try {
+      dispatcher.createNode({ commands: { hit: dispatched } }).focus()
+      document.dispatchEvent(makeEvent('keydown', event))
+      expect(dispatched.mock.calls.length === 1).toBe(expected)
+    } finally {
+      dispatcher.dispose()
+    }
+
+    // 4. HotkeyRegistry keyup
+    const onKeyUp = vi.fn()
+    const registry = createHotkeyRegistry({ document })
+    try {
+      registry.register(binding, onKeyUp, {
+        platform,
+        eventType: 'keyup',
+        ignoreInputs: false,
+      })
+      document.dispatchEvent(makeEvent('keyup', event))
+      expect(onKeyUp.mock.calls.length === 1).toBe(expected)
+    } finally {
+      registry.dispose()
+    }
+  })
+
+  it('handles composing named keys: matchKeyInput and trieStep match Escape while dispatcher yields to IME', () => {
+    const composingEscape: KeyInput = createKeyInput({
+      key: 'Escape',
+      code: 'Escape',
+      composing: true,
+    })
+    expect(matchesKeyInput(composingEscape, 'Escape', 'linux')).toBe(true)
+    expect(matchesKeyInput(composingEscape, '[Escape]' as Hotkey, 'linux')).toBe(false)
+
+    const trie = buildKeymapTrie(
+      [
+        { chord: ['Escape'], payload: 'logical' },
+        { chord: ['[Escape]'], payload: 'physical' },
+      ],
+      'linux',
+    )
+    expect(trieStep(trie, composingEscape)?.node.candidates[0]?.payload).toBe('logical')
+
+    const dispatched = vi.fn()
+    const dispatcher = track(
+      createBrowserDispatcher({
+        root: document,
+        platform: 'linux',
+        keymap: [{ keys: 'Escape', command: 'cancel' }],
+      }),
+    )
+    dispatcher.createNode({ commands: { cancel: dispatched } }).focus()
+    document.dispatchEvent(
+      makeEvent('keydown', { key: 'Escape', code: 'Escape', isComposing: true }),
+    )
+    expect(dispatched).not.toHaveBeenCalled()
+  })
+
+  it('passes resolved platform into resetReleased on keyup for macOS Option+AltGraph', () => {
+    const platformSpy = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    try {
+      const registry = track(createHotkeyRegistry({ document }))
+      const callback = vi.fn()
+      registry.register('Alt+A', callback, {
+        platform: 'mac',
+        requireReset: true,
+        ignoreInputs: false,
+      })
+
+      document.dispatchEvent(
+        makeEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, altGraph: true }),
+      )
+      expect(callback).toHaveBeenCalledTimes(1)
+
+      // Holding does not re-fire while requireReset is armed.
+      document.dispatchEvent(
+        makeEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, altGraph: true }),
+      )
+      expect(callback).toHaveBeenCalledTimes(1)
+
+      // Keyup with AltGraph on macOS still releases the shortcut.
+      document.dispatchEvent(
+        makeEvent('keyup', { key: 'a', code: 'KeyA', altKey: true, altGraph: true }),
+      )
+      document.dispatchEvent(
+        makeEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, altGraph: true }),
+      )
+      expect(callback).toHaveBeenCalledTimes(2)
+    } finally {
+      platformSpy.mockRestore()
+    }
+  })
+})
+
+describe('HotkeyRegistry focus-tree, availability, and snapshot publication', () => {
+  function setupRegistryWithChildScope() {
+    const registry: HotkeyRegistry = track(createHotkeyRegistry({ document }))
+    const outside = document.createElement('div')
+    const panel = document.createElement('div')
+    const button = document.createElement('button')
+    panel.append(button)
+    document.body.append(outside, panel)
+
+    const childAction = vi.fn()
+    const childNode = registry.dispatcher.createNode({
+      parent: registry.rootNode,
+      context: 'ChildPanel',
+      commands: { 'child.action': childAction },
+    })
+    registry.dispatcher.attachElement(childNode, panel)
+
+    return { registry, outside, panel, button, childNode, childAction }
+  }
+
+  it('keeps registry shortcuts working inside child FocusNode, outside it, and on document-targeted events', () => {
+    const { registry, outside, button } = setupRegistryWithChildScope()
+    const globalSave = vi.fn()
+    registry.register('Control+S', globalSave, { platform: 'linux', ignoreInputs: false })
+
+    button.dispatchEvent(makeEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true }))
+    outside.dispatchEvent(makeEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true }))
+    document.dispatchEvent(makeEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true }))
+
+    expect(globalSave).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not reject non-registry commands in isAvailable on child FocusNodes', () => {
+    const { registry, button, childAction } = setupRegistryWithChildScope()
+    registry.dispatcher.setKeymap([
+      { keys: 'Control+K', command: 'child.action', context: 'ChildPanel' },
+    ])
+
+    button.dispatchEvent(makeEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true }))
+    expect(childAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not focus rootNode for events from detached elements', () => {
+    const { registry } = setupRegistryWithChildScope()
+    const detached = document.createElement('div')
+    const globalSave = vi.fn()
+    registry.register('Control+S', globalSave, { platform: 'linux', ignoreInputs: false })
+
+    const event = makeEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true })
+    // Dispatch on detached element and offer via claimKeybinding to test composedPath without doc.
+    detached.addEventListener('keydown', (ev) => {
+      registry.dispatcher.claimKeybinding(ev)
+    })
+    detached.dispatchEvent(event)
+
+    expect(globalSave).not.toHaveBeenCalled()
+    expect(registry.dispatcher.focused()).toBeNull()
+  })
+
+  it('publishes registrations only on structural mutations, never on trigger, and cancels pending chords on binding updates', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const snapshots: Array<ReadonlyMap<string, unknown>> = []
+    const subscription = registry.registrations.subscribe(() => {
+      snapshots.push(registry.registrations.getSnapshot())
+    })
+    try {
+      const chordCallback = vi.fn()
+      const handle = registry.register(['Control+K', 'Control+C'], chordCallback, {
+        platform: 'linux',
+      })
+      expect(snapshots).toHaveLength(1)
+      const afterRegister = registry.registrations.getSnapshot()
+
+      // Start chord and complete it — zero snapshot publications on fire.
+      document.dispatchEvent(makeEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true }))
+      document.dispatchEvent(makeEvent('keydown', { key: 'c', code: 'KeyC', ctrlKey: true }))
+      expect(chordCallback).toHaveBeenCalledTimes(1)
+      expect(snapshots).toHaveLength(1)
+      expect(registry.registrations.getSnapshot()).toBe(afterRegister)
+
+      // Programmatic trigger also publishes zero new snapshots.
+      expect(registry.trigger(handle.id)).toBe(true)
+      expect(chordCallback).toHaveBeenCalledTimes(2)
+      expect(snapshots).toHaveLength(1)
+      expect(registry.registrations.getSnapshot()).toBe(afterRegister)
+
+      // Start chord again, then update bindings — cancels pending chord and publishes once.
+      document.dispatchEvent(makeEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true }))
+      expect(registry.dispatcher.pending()).not.toBeNull()
+      handle.setOptions({ enabled: false })
+      expect(registry.dispatcher.pending()).toBeNull()
+      expect(snapshots).toHaveLength(2)
+
+      handle.dispose()
+      expect(snapshots).toHaveLength(3)
+    } finally {
+      subscription.unsubscribe()
+    }
+  })
+})

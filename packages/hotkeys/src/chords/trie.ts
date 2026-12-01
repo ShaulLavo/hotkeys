@@ -1,7 +1,6 @@
-import { LETTER_KEYS, NUMBER_KEYS, PUNCTUATION_CODE_MAP } from '../constants.js'
-import { allowsCodeFallback, allowsImplicitShift } from '../_keyboard-event.js'
+import { findStrokeCandidate, modifierMask, physicalSlot } from '../_stroke-candidates.js'
 import { normalizeHotkey, parseHotkey } from '../parse.js'
-import type { KeyInput } from '../key-input.js'
+import type { StrokeCandidateInput } from '../_stroke-candidates.js'
 import type { KeymapBinding, KeymapPlatform } from './types.js'
 
 export type KeymapNode<Payload> = {
@@ -27,9 +26,11 @@ export function buildKeymapTrie<Payload>(
   for (const binding of bindings) insertBinding(root, binding, platform)
   return root
 }
+
 function emptyNode<Payload>(): MutableNode<Payload> {
   return { next: new Map(), candidates: [], descendants: [] }
 }
+
 function insertBinding<Payload>(
   root: MutableNode<Payload>,
   binding: KeymapBinding<Payload>,
@@ -58,36 +59,13 @@ function insertBinding<Payload>(
  */
 export function trieStep<Payload>(
   node: KeymapNode<Payload>,
-  input: Pick<KeyInput, 'key' | 'code' | 'modifiers'>,
+  input: StrokeCandidateInput,
   accepts: (edge: KeymapEdge<Payload>) => boolean = () => true,
 ): KeymapEdge<Payload> | null {
-  const { alt, ctrl, meta, shift, altGraph } = input.modifiers
-  // AltGr synthesizes Control+Alt to type a glyph; the glyph is the stroke.
-  const modifiers = modifierMask(alt && !altGraph, ctrl && !altGraph, meta, shift)
-  const printed = node.next.get(input.key)
-  const exact = printed?.[modifiers]
-  if (exact && accepts(exact)) return exact
-  const physical = input.code ? node.next.get(physicalSlot(input.code))?.[modifiers] : undefined
-  if (physical && accepts(physical)) return physical
-  const implicit = shift && allowsImplicitShift(input.key) ? printed?.[modifiers & ~8] : undefined
-  if (implicit && accepts(implicit)) return implicit
-  if (!allowsCodeFallback(input)) return null
-  const fallbackKey = PHYSICAL_KEY_NAMES.get(input.code)
-  if (!fallbackKey || fallbackKey === input.key) return null
-  const fallback = node.next.get(fallbackKey)?.[modifiers]
-  return fallback && accepts(fallback) ? fallback : null
-}
-// Physical bindings (`[KeyQ]`) match the code on every layout, beside the printed-key slots.
-function physicalSlot(code: string): string {
-  return `[${code}]`
-}
-function modifierMask(alt: boolean, ctrl: boolean, meta: boolean, shift: boolean): number {
-  return (alt ? 1 : 0) | (ctrl ? 2 : 0) | (meta ? 4 : 0) | (shift ? 8 : 0)
-}
-const PHYSICAL_KEY_NAMES = physicalKeyNames()
-function physicalKeyNames(): ReadonlyMap<string, string> {
-  const names = new Map(Object.entries(PUNCTUATION_CODE_MAP))
-  for (const letter of LETTER_KEYS) names.set(`Key${letter}`, letter)
-  for (const digit of NUMBER_KEYS) names.set(`Digit${digit}`, digit)
-  return names
+  return (
+    findStrokeCandidate(input, (candidate) => {
+      const edge = node.next.get(candidate.slot)?.[candidate.modifiers]
+      return edge && accepts(edge) ? edge : undefined
+    }) ?? null
+  )
 }

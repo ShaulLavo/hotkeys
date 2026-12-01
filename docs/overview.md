@@ -4,7 +4,7 @@
 
 ## Runtime requirements and entrypoints
 
-The package targets Node `>=24` and modern browsers. React integration uses React 19 context values, ref cleanup functions, and `useEffectEvent`, so `@shaulavo/hotkeys/react` requires `react >=19.2.0`, `react-dom >=19.2.0`, and `@tanstack/react-store ^0.11.1` as optional peer dependencies. Non-React apps do not install React.
+The package targets Node `>=24` and modern browsers. React integration uses React 19 context values, ref cleanup functions, and `useEffectEvent`, so `@shaulavo/hotkeys/react` requires `react >=19.2.0` and `react-dom >=19.2.0` as optional peer dependencies. Non-React apps do not install React.
 
 | Entrypoint                   | Purpose                                                                                                                                                                                                                     |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

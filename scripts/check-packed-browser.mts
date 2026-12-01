@@ -28,7 +28,6 @@ try {
       type: 'module',
       dependencies: {
         '@shaulavo/hotkeys': `file:${tarball}`,
-        '@tanstack/react-store': '^0.11.1',
         react: '19.2.0',
         'react-dom': '19.2.0',
       },

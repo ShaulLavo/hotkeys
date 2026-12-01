@@ -87,11 +87,15 @@ export function createBrowserDispatcher<Commands extends CommandMap = AnyCommand
     options.beforeKey?.(event)
     notifyObservers((observer) => observer.beforeKey(event))
     if (!nodes.size || event.type !== 'keydown') return
+    let reachedDocument = false
     for (const target of event.composedPath()) {
+      if (target === doc || target === doc.defaultView) reachedDocument = true
       const node = isDomElement(target) ? attachedNode(target) : undefined
       if (node) return dispatcher.focus(node)
     }
-    dispatcher.focus(null)
+    const documentRoot =
+      reachedDocument && doc.documentElement ? attachedNode(doc.documentElement) : undefined
+    dispatcher.focus(documentRoot ?? null)
   }
   function attachElement(node: HostedFocusNode, element: Element) {
     if (!dispatcher.hasNode(node)) return () => {}

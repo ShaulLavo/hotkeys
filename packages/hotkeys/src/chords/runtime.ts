@@ -444,6 +444,7 @@ export function createChordRuntime<Payload, Context, Source>(
     return 'chord'
   }
   function match(input: KeyInput, source: Source): Ownership | null {
+    // Dispatcher IME policy: the IME owns all keys during composition.
     if (!enabled || input.composing) return null
     if (isModifierKey(input.key)) return pending ? ownChord(source) : null
     if (pending && input.repeat) return ownChord(source)
