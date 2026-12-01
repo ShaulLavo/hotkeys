@@ -535,6 +535,72 @@ describe('HotkeyRegistry focus-tree, availability, and snapshot publication', ()
     expect(registerEvent.defaultPrevented).toBe(true)
   })
 
+  it('skips a registration disabled or moved to keyup by a declining callback and continues to the next eligible one', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const oldestF8 = vi.fn()
+    const middleDisabled = vi.fn()
+    const middleKeyup = vi.fn()
+    registry.register('F8', oldestF8, {
+      platform: 'linux',
+      ignoreInputs: false,
+      conflictBehavior: 'allow',
+    })
+    const keyupHandle = registry.register('F8', middleKeyup, {
+      platform: 'linux',
+      ignoreInputs: false,
+      conflictBehavior: 'allow',
+    })
+    const disabledHandle = registry.register('F8', middleDisabled, {
+      platform: 'linux',
+      ignoreInputs: false,
+      conflictBehavior: 'allow',
+    })
+    registry.register(
+      'F8',
+      () => {
+        disabledHandle.setOptions({ enabled: false })
+        keyupHandle.setOptions({ eventType: 'keyup' })
+        return false
+      },
+      { platform: 'linux', ignoreInputs: false, conflictBehavior: 'allow' },
+    )
+
+    const event = makeEvent('keydown', { key: 'F8', code: 'F8' })
+    document.dispatchEvent(event)
+    expect(middleDisabled).not.toHaveBeenCalled()
+    expect(middleKeyup).not.toHaveBeenCalled()
+    expect(oldestF8).toHaveBeenCalledTimes(1)
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('runs a synchronously dispatched unrelated registration and preserves outer keydown fallthrough', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const olderF8 = vi.fn()
+    const nestedF9 = vi.fn()
+    registry.register('F8', olderF8, {
+      platform: 'linux',
+      ignoreInputs: false,
+      conflictBehavior: 'allow',
+    })
+    registry.register(
+      'F8',
+      () => {
+        registry.register('F9', nestedF9, { platform: 'linux', ignoreInputs: false })
+        const inner = makeEvent('keydown', { key: 'F9', code: 'F9' })
+        document.dispatchEvent(inner)
+        expect(inner.defaultPrevented).toBe(true)
+        return false
+      },
+      { platform: 'linux', ignoreInputs: false, conflictBehavior: 'allow' },
+    )
+
+    const outer = makeEvent('keydown', { key: 'F8', code: 'F8' })
+    document.dispatchEvent(outer)
+    expect(nestedF9).toHaveBeenCalledTimes(1)
+    expect(olderF8).toHaveBeenCalledTimes(1)
+    expect(outer.defaultPrevented).toBe(true)
+  })
+
   it('invalidates the live trie and cancels pending chords when a registration subscriber throws', () => {
     const registry = track(createHotkeyRegistry({ document }))
     const singleF8 = vi.fn()

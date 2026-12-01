@@ -4,6 +4,7 @@ import type { ReadonlyStore } from './_store.js'
 import { logicalKeySlot } from './_stroke-candidates.js'
 import { createBrowserDispatcher } from './adapters/browser-dispatcher.js'
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
+import { replaceKeymapSilently } from './chords/runtime.js'
 import { isRecordingEvent } from './_recording-guard.js'
 import { shouldIgnoreInputEvent } from './_event-target.js'
 import { getDefaultIgnoreInputs, handleConflict, optionsEqual } from './_registration.js'
@@ -111,6 +112,7 @@ type Registration = {
   options: HotkeyOptions
   /** Removes the command handler, which holds the callback. */
   release: () => void
+  bindingVersion: number
   view?: HotkeyRegistrationView
 }
 
@@ -137,6 +139,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   const registrations = readonlyStore(registrationsStore)
   let dirty = false
   let disposed = false
+  let dispatchDepth = 0
   // Listening before the dispatcher does: it swallows the release of a key it claimed.
   doc.addEventListener('keyup', onKeyUp, true)
   const dispatcher = createBrowserDispatcher({
@@ -174,9 +177,14 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       keymap.push({
         keys: entry.strokes,
         command: entry.id,
+        args: entry.bindingVersion,
         ...(entry.options.preventDefault === false && { preventDefault: false }),
         ...(entry.options.stopPropagation === false && { stopPropagation: false }),
       })
+    }
+    if (dispatchDepth > 0 && dispatcher.pending() === null && dispatcher[replaceKeymapSilently]) {
+      dispatcher[replaceKeymapSilently](keymap)
+      return
     }
     dispatcher.setKeymap(keymap)
   }
@@ -203,10 +211,21 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     if (entry.options.ignoreInputs && shouldIgnoreInputEvent(event, doc, entry.target)) return false
     return true
   }
-  function run(entry: Registration, event: KeyboardEvent, input: KeyInput | null): boolean {
-    if (!accepts(entry, event)) return false
+  function run(
+    entry: Registration,
+    event: KeyboardEvent,
+    input: KeyInput | null,
+    version?: unknown,
+  ): boolean {
+    if (version !== undefined && version !== entry.bindingVersion) return false
+    if (!inKeymap(entry.options) || !accepts(entry, event)) return false
     if (entry.options.requireReset && firedKeys.has(entry)) return true
-    return fire(entry, event, input) !== false
+    dispatchDepth += 1
+    try {
+      return fire(entry, event, input) !== false
+    } finally {
+      dispatchDepth -= 1
+    }
   }
   function onKeyUp(event: KeyboardEvent) {
     resetReleased(event)
@@ -287,13 +306,14 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       configuredOptions,
       options: resolvedOptions,
       release: () => {},
+      bindingVersion: 0,
     }
     const entryInKeymap = inKeymap(resolvedOptions)
     try {
       entries.set(id, entry)
       if (resolvedOptions.eventType === 'keyup') keyups.add(entry)
-      entry.release = root.handle(id, ({ source, input }) =>
-        source ? run(entry, source, input) : false,
+      entry.release = root.handle(id, ({ args, source, input }) =>
+        source ? run(entry, source, input, args) : false,
       )
       publish(conflictRemovedKeymap || entryInKeymap)
     } catch (error) {
@@ -359,10 +379,8 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     const targetChanged = target !== entry.target
     const eventTypeChanged =
       (resolved.eventType ?? 'keydown') !== (entry.options.eventType ?? 'keydown')
-    const identityChanged =
-      targetChanged ||
-      eventTypeChanged ||
-      (platformChanged && !sameStrokes(entry.parsed, binding.parsed))
+    const strokesChanged = platformChanged && !sameStrokes(entry.parsed, binding.parsed)
+    const identityChanged = targetChanged || eventTypeChanged || strokesChanged
     if (identityChanged && resolved.conflictBehavior !== 'allow') {
       const existing = findConflict(binding.parsed, target, resolved.eventType, entry)
       if (existing)
@@ -387,6 +405,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     entry.parsed = binding.parsed
     entry.strokes = binding.strokes
     entry.hotkey = binding.hotkey
+    if (strokesChanged) entry.bindingVersion += 1
     if (eventTypeChanged) {
       if (resolved.eventType === 'keyup') keyups.add(entry)
       if (resolved.eventType !== 'keyup') keyups.delete(entry)
