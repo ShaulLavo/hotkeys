@@ -4,7 +4,7 @@ import type { ReadonlyStore } from './_store.js'
 import { logicalKeySlot } from './_stroke-candidates.js'
 import { createBrowserDispatcher } from './adapters/browser-dispatcher.js'
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
-import { replaceKeymapSilently } from './chords/runtime.js'
+import { registryRuntimeControl } from './chords/runtime.js'
 import { isRecordingEvent } from './_recording-guard.js'
 import { shouldIgnoreInputEvent } from './_event-target.js'
 import { getDefaultIgnoreInputs, handleConflict, optionsEqual } from './_registration.js'
@@ -112,7 +112,6 @@ type Registration = {
   options: HotkeyOptions
   /** Removes the command handler, which holds the callback. */
   release: () => void
-  bindingVersion: number
   view?: HotkeyRegistrationView
 }
 
@@ -177,13 +176,15 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       keymap.push({
         keys: entry.strokes,
         command: entry.id,
-        args: entry.bindingVersion,
+        args: entry.parsed,
         ...(entry.options.preventDefault === false && { preventDefault: false }),
         ...(entry.options.stopPropagation === false && { stopPropagation: false }),
       })
     }
-    if (dispatchDepth > 0 && dispatcher.pending() === null && dispatcher[replaceKeymapSilently]) {
-      dispatcher[replaceKeymapSilently](keymap)
+    const control = dispatcher[registryRuntimeControl]
+    if (dispatchDepth > 0 && control) {
+      control.clearPending('superseded')
+      control.refreshKeymap(keymap)
       return
     }
     dispatcher.setKeymap(keymap)
@@ -191,7 +192,11 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   function publish(invalidateKeymap = true) {
     if (invalidateKeymap) {
       dirty = true
-      if (dispatcher.pending() !== null) dispatcher.cancel('superseded')
+      if (dispatcher.pending() !== null) {
+        const control = dispatcher[registryRuntimeControl]
+        if (control) control.clearPending('superseded')
+        else dispatcher.cancel('superseded')
+      }
     }
     const views = new Map<string, HotkeyRegistrationView>()
     for (const entry of entries.values()) views.set(entry.id, view(entry))
@@ -215,9 +220,14 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     entry: Registration,
     event: KeyboardEvent,
     input: KeyInput | null,
-    version?: unknown,
+    expectedParsed?: unknown,
   ): boolean {
-    if (version !== undefined && version !== entry.bindingVersion) return false
+    if (
+      Array.isArray(expectedParsed) &&
+      !sameStrokes(entry.parsed, expectedParsed as readonly ParsedHotkey[])
+    ) {
+      return false
+    }
     if (!inKeymap(entry.options) || !accepts(entry, event)) return false
     if (entry.options.requireReset && firedKeys.has(entry)) return true
     dispatchDepth += 1
@@ -306,7 +316,6 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       configuredOptions,
       options: resolvedOptions,
       release: () => {},
-      bindingVersion: 0,
     }
     const entryInKeymap = inKeymap(resolvedOptions)
     try {
@@ -405,7 +414,6 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     entry.parsed = binding.parsed
     entry.strokes = binding.strokes
     entry.hotkey = binding.hotkey
-    if (strokesChanged) entry.bindingVersion += 1
     if (eventTypeChanged) {
       if (resolved.eventType === 'keyup') keyups.add(entry)
       if (resolved.eventType !== 'keyup') keyups.delete(entry)

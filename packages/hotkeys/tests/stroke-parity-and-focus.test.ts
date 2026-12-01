@@ -601,6 +601,74 @@ describe('HotkeyRegistry focus-tree, availability, and snapshot publication', ()
     expect(outer.defaultPrevented).toBe(true)
   })
 
+  it('skips a registration whose platform strokes changed mid-dispatch but keeps one restored to its original strokes', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const oldest = vi.fn()
+    const middle = vi.fn()
+    registry.register('Control+S', oldest, {
+      platform: 'linux',
+      ignoreInputs: false,
+      conflictBehavior: 'allow',
+    })
+    const middleHandle = registry.register('Mod+S', middle, {
+      platform: 'linux',
+      ignoreInputs: false,
+      conflictBehavior: 'allow',
+    })
+
+    let mode: 'change' | 'restore' = 'restore'
+    registry.register(
+      'Control+S',
+      () => {
+        middleHandle.setOptions({ platform: 'mac' })
+        if (mode === 'restore') middleHandle.setOptions({ platform: 'linux' })
+        return false
+      },
+      { platform: 'linux', ignoreInputs: false, conflictBehavior: 'allow' },
+    )
+
+    // Toggled to mac and back to linux before declining: middle still matches Control+S and runs.
+    document.dispatchEvent(makeEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true }))
+    expect(middle).toHaveBeenCalledTimes(1)
+    expect(oldest).not.toHaveBeenCalled()
+
+    // Changed to mac without restoring: middle no longer matches Control+S, so oldest runs.
+    mode = 'change'
+    document.dispatchEvent(makeEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true }))
+    expect(middle).toHaveBeenCalledTimes(1)
+    expect(oldest).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels a nested pending chord on membership change without dropping outer keydown fallthrough', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const olderF8 = vi.fn()
+    const nestedChord = vi.fn()
+    registry.register('F8', olderF8, {
+      platform: 'linux',
+      ignoreInputs: false,
+      conflictBehavior: 'allow',
+    })
+    registry.register(
+      'F8',
+      () => {
+        registry.register(['F9', 'F10'], nestedChord, { platform: 'linux', ignoreInputs: false })
+        document.dispatchEvent(makeEvent('keydown', { key: 'F9', code: 'F9' }))
+        expect(registry.dispatcher.pending()).not.toBeNull()
+        registry.register('F11', vi.fn(), { platform: 'linux', ignoreInputs: false })
+        expect(registry.dispatcher.pending()).toBeNull()
+        return false
+      },
+      { platform: 'linux', ignoreInputs: false, conflictBehavior: 'allow' },
+    )
+
+    const outer = makeEvent('keydown', { key: 'F8', code: 'F8' })
+    document.dispatchEvent(outer)
+    expect(registry.dispatcher.pending()).toBeNull()
+    expect(nestedChord).not.toHaveBeenCalled()
+    expect(olderF8).toHaveBeenCalledTimes(1)
+    expect(outer.defaultPrevented).toBe(true)
+  })
+
   it('invalidates the live trie and cancels pending chords when a registration subscriber throws', () => {
     const registry = track(createHotkeyRegistry({ document }))
     const singleF8 = vi.fn()
