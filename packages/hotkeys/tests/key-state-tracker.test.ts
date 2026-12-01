@@ -101,7 +101,7 @@ describe('KeyStateTracker', () => {
     })
   })
 
-  describe('TanStack Store integration', () => {
+  describe('subscribable store integration', () => {
     it('should expose store with heldKeys state', () => {
       const tracker = KeyStateTracker.getInstance()
 

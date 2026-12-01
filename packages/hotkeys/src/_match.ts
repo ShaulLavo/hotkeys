@@ -1,15 +1,9 @@
 import { detectPlatform } from './platform.js'
-import {
-  allowsCodeFallback,
-  allowsImplicitShift,
-  codeToLogicalKey,
-  isPrintableKey,
-  keysEqual,
-} from './_keyboard-event.js'
+import { findStrokeCandidate, logicalKeySlot, modifierMask } from './_stroke-candidates.js'
 import { parseHotkey } from './parse.js'
 import type { KeyboardEventMatch } from './match.js'
 import type { Hotkey, ParsedHotkey } from './hotkey.types.js'
-import type { KeyInput, KeyModifiers } from './key-input.js'
+import type { KeyInput } from './key-input.js'
 
 /** Matches a key input and reports the winning candidate and release identity. */
 export function matchKeyInput(
@@ -18,52 +12,23 @@ export function matchKeyInput(
   platform: 'mac' | 'windows' | 'linux' = detectPlatform(),
 ): KeyboardEventMatch {
   const parsed = typeof hotkey === 'string' ? parseHotkey(hotkey, platform) : hotkey
-  const noMatch: KeyboardEventMatch = { matched: false, score: 0 }
+  const targetModifiers = modifierMask(parsed.alt, parsed.ctrl, parsed.meta, parsed.shift)
+  const targetSlot = parsed.code === undefined ? logicalKeySlot(parsed.key) : undefined
 
-  if (input.composing && (parsed.code !== undefined || isPrintableKey(parsed.key))) return noMatch
-  if (input.modifiers.altGraph && (parsed.ctrl || parsed.alt)) return noMatch
-
-  if (parsed.code !== undefined) {
-    if (!modifiersMatch(input.modifiers, parsed, false)) return noMatch
-    return input.code === parsed.code ? matched('code', 3) : noMatch
-  }
-
-  const direct = keysEqual(input.key, parsed.key)
-  const implicitShift = direct && allowsImplicitShift(input.key) && !parsed.shift
-
-  if (direct && modifiersMatch(input.modifiers, parsed, implicitShift)) {
-    return matched('key', implicitShift ? 2 : 3)
-  }
-
-  if (!allowsCodeFallback(input)) return noMatch
-
-  if (!modifiersMatch(input.modifiers, parsed, false)) return noMatch
-  const fallbackKey = codeToLogicalKey(input.code)
-  return fallbackKey !== undefined && keysEqual(fallbackKey, parsed.key)
-    ? matched('fallback', 1)
-    : noMatch
-
-  // Preserve the triggering code so keyup can reset a shortcut even if its character changes.
-  function matched(source: 'key' | 'code' | 'fallback', score: 1 | 2 | 3): KeyboardEventMatch {
-    return {
-      matched: true,
-      score,
-      source,
-      identity: { key: input.key, code: input.code },
+  const matched = findStrokeCandidate(input, (candidate) => {
+    if (candidate.modifiers !== targetModifiers) return undefined
+    if (parsed.code !== undefined) {
+      return candidate.code === parsed.code ? candidate : undefined
     }
-  }
-}
+    return candidate.key !== undefined && candidate.slot === targetSlot ? candidate : undefined
+  })
 
-/** Compares modifiers, excluding synthetic AltGr flags and optionally allowing Shift used to type a glyph. */
-function modifiersMatch(
-  event: KeyModifiers,
-  parsed: ParsedHotkey,
-  allowImplicitShift: boolean,
-): boolean {
-  const ctrl = event.altGraph ? false : event.ctrl
-  const alt = event.altGraph ? false : event.alt
-  if (ctrl !== parsed.ctrl || alt !== parsed.alt || event.meta !== parsed.meta) {
-    return false
+  if (!matched) return { matched: false, score: 0 }
+  // Preserve the triggering code so keyup can reset a shortcut even if its character changes.
+  return {
+    matched: true,
+    score: matched.score,
+    source: matched.source,
+    identity: { key: input.key, code: input.code },
   }
-  return event.shift === parsed.shift || (allowImplicitShift && event.shift)
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
-import { useSelector } from '@tanstack/react-store'
 import { HotkeySequenceRecorder } from '@shaulavo/hotkeys'
 import { useRegistryOptions } from './_registry-context.js'
+import { useStoreSelector } from './_use-browser-store.js'
 import type { Hotkey, HotkeySequenceRecorderOptions } from '@shaulavo/hotkeys'
 
 export interface ReactHotkeySequenceRecorder {
@@ -39,9 +39,10 @@ export function useHotkeySequenceRecorder(
     recorder.replaceOptions(mergedOptions)
   })
 
-  const isRecording = useSelector(recorder.store, (state) => state.isRecording)
-  const steps = useSelector(recorder.store, (state) => state.steps)
-  const recordedSequence = useSelector(recorder.store, (state) => state.recordedSequence)
+  const { isRecording, steps, recordedSequence } = useStoreSelector(
+    recorder.store,
+    (state) => state,
+  )
 
   useEffect(() => () => recorder.dispose(), [recorder])
 

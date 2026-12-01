@@ -190,7 +190,7 @@ it('preserves stable row handles and re-registers on a different registry docume
   function Child({ definitions }: { definitions: readonly UseHotkeyDefinition[] }) {
     useHotkeys(definitions)
     const registrations = useHotkeyRegistrations()
-    return <output>{registrations.hotkeys[0]?.triggerCount ?? -1}</output>
+    return <output>{registrations.hotkeys[0]?.id ?? 'none'}</output>
   }
   try {
     const view = render(
@@ -200,13 +200,15 @@ it('preserves stable row handles and re-registers on a different registry docume
     )
     const [initial] = Array.from(first.registrations.state.values())
     press(document, 'F8', { code: 'F8' })
-    expect(view.getByRole('status').textContent).toBe('1')
+    expect(save).toHaveBeenCalledOnce()
+    expect(view.getByRole('status').textContent).toBe(initial!.id)
     view.rerender(
       <HotkeysProvider registry={first}>
         <Child definitions={rows.toReversed()} />
       </HotkeysProvider>,
     )
-    expect(first.registrations.state.get(initial!.id)?.triggerCount).toBe(1)
+    expect(first.registrations.state.has(initial!.id)).toBe(true)
+    expect(view.getByRole('status').textContent).toBe(initial!.id)
     const rebound = [{ ...rows[0], hotkey: 'F9' }, rows[1]] as const
     view.rerender(
       <HotkeysProvider registry={first}>
@@ -214,7 +216,7 @@ it('preserves stable row handles and re-registers on a different registry docume
       </HotkeysProvider>,
     )
     expect(first.registrations.state.has(initial!.id)).toBe(false)
-    expect(view.getByRole('status').textContent).toBe('0')
+    expect(view.getByRole('status').textContent).not.toBe(initial!.id)
     view.rerender(
       <HotkeysProvider registry={second}>
         <Child definitions={rebound} />

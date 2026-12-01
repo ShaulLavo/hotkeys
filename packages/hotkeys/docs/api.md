@@ -1,6 +1,6 @@
 # API reference
 
-`@shaulavo/hotkeys` exposes four ESM entrypoints with explicit named exports and no wildcard re-exports. Requires Node `>=24`. The `./react` entrypoint requires optional peer dependencies `react >=19.2.0`, `react-dom >=19.2.0`, and `@tanstack/react-store ^0.11.1`.
+`@shaulavo/hotkeys` exposes four ESM entrypoints with explicit named exports and no wildcard re-exports. Requires Node `>=24`. The `./react` entrypoint requires optional peer dependencies `react >=19.2.0` and `react-dom >=19.2.0`.
 
 See [src/index.ts](../src/index.ts) for the exact core export list.
 
@@ -58,7 +58,8 @@ Returned by `registerHotkey` and `registry.register`:
   - `options?: { readonly document?: Document; readonly timeoutMs?: number; readonly capture?: boolean }`.
 - `HotkeyRegistry` members:
   - `register(keys, callback, options?) => HotkeyRegistration`
-  - `registrations: Store<ReadonlyMap<string, HotkeyRegistrationView>>` holding frozen snapshots (`id`, `hotkey`, `strokes`, `options`, `target`, `triggerCount`).
+  - `registrations: ReadonlyStore<ReadonlyMap<string, HotkeyRegistrationView>>` holding frozen snapshots (`id`, `hotkey`, `strokes`, `options`, `target`), published on structural mutations (`register`, `unregister`, `setOptions`, `replaceOptions`, `dispose`).
+  - `rootNode: FocusNode<KeyboardEvent>` attached to `document.documentElement` for hosting child focus scopes.
   - `trigger(id: string): boolean` runs a registration's callback programmatically with a synthesized `KeyboardEvent` and full `HotkeyCallbackContext`.
   - `dispatcher: BrowserDispatcher` exposes the registry's underlying dispatcher.
   - `dispose()` and `[Symbol.dispose]()` detach listeners, clear registrations, and remove the registry from the document cache if it was the shared instance.
@@ -188,7 +189,7 @@ Formats a single stroke, chord string, stroke array, `Shortcut`, or `ParsedHotke
 
 #### `KeyStateTracker` and `getKeyStateTracker()`
 
-Singleton tracker for held keys backed by a TanStack `Store<KeyStateTrackerState>`.
+Singleton tracker for held keys backed by a subscribable `ReadonlyStore<KeyStateTrackerState>`.
 
 - `KeyStateTrackerState`: `{ heldKeys: string[]; heldCodes: Record<string, string>; readonly activeCodes: readonly string[] }`.
 - `getKeyStateTracker()` and `KeyStateTracker.getInstance()` return the shared singleton, attaching capture-phase `keydown` and `keyup` listeners on `window`, `blur` on `window`, and `visibilitychange` on `document`.
@@ -199,7 +200,7 @@ Singleton tracker for held keys backed by a TanStack `Store<KeyStateTrackerState
 
 #### `HotkeyRecorder` and `HotkeySequenceRecorder`
 
-Capture-phase shortcut recorders backed by a TanStack `Store`.
+Capture-phase shortcut recorders backed by a subscribable `ReadonlyStore`.
 
 - Both accept `RecorderOptions`: `recordBy?: 'code' | 'key'` (default `'code'`), `modifierMode?: 'adaptive' | 'literal'` (default `'adaptive'`), `platform`, `detectConflicts?: boolean | HotkeyConflictOptions`, `onReject?: (rejection: RecorderRejection) => void`, plus `ignoreInputs` (default `true`), `validate`, `onRecord`, `onCancel`, `onClear`.
 - `HotkeySequenceRecorder` also accepts `commitOnEnter?: boolean` (default `true`), `commitKeys?: 'enter' | 'none'` (default `'enter'`), and `idleTimeoutMs?: number`, and exposes `commit()`.
@@ -209,7 +210,7 @@ Capture-phase shortcut recorders backed by a TanStack `Store`.
 
 ## `@shaulavo/hotkeys/react`
 
-Requires `react >=19.2.0`, `react-dom >=19.2.0`, and `@tanstack/react-store ^0.11.1`. All hooks server-render safely in Node without touching `window` or `document`.
+Requires `react >=19.2.0` and `react-dom >=19.2.0`. All hooks server-render safely in Node without touching `window` or `document`.
 
 ### Provider and focus tree
 
@@ -263,7 +264,7 @@ Registers a mixed list of single-stroke and sequence bindings against `props.reg
 
 - `UseHotkeyDefinition`: `{ id?: string; callback: HotkeyCallback; options?: UseHotkeyOptions }` combined with either `{ hotkey: HotkeyStroke | Shortcut; sequence?: never }` or `{ sequence: HotkeySequence; hotkey?: never }`.
 - Duplicate `id` values in one batch throw before mutating live registrations, rolling back cleanly on failure.
-- Reuses an active handle only when `registry`, binding identity, and `handle.isActive` all match. Reordering with a stable `id` preserves `triggerCount`; rebinding replaces the handle; swapping the provider's `registry` moves registrations to the new registry.
+- Reuses an active handle only when `registry`, binding identity, and `handle.isActive` all match. Reordering with a stable `id` preserves the handle; rebinding replaces the handle; swapping the provider's `registry` moves registrations to the new registry.
 - Omitting `target` or passing `target: null` binds to the active registry's own document. Passing an unresolved `RefObject` (`target.current === null`) defers registration until the ref attaches.
 
 #### `useHotkey(hotkey, callback, options?)` and `useHotkeySequence(sequence, callback, options?)`

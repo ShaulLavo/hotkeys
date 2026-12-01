@@ -135,7 +135,6 @@ try {
       type: 'module',
       dependencies: {
         '@shaulavo/hotkeys': `file:${tarball}`,
-        '@tanstack/react-store': sourceManifest.devDependencies['@tanstack/react-store'],
         react: sourceManifest.devDependencies.react,
         'react-dom': sourceManifest.devDependencies['react-dom'],
         '@types/react': sourceManifest.devDependencies['@types/react'],

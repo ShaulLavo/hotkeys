@@ -4,7 +4,7 @@ import { explainKeymap } from './explain.js'
 import type { ExplainOptions, KeymapExplanation } from './explain.js'
 import type { HotkeyInput } from '../hotkey.types.js'
 import type { AnyCommands, CommandCall, CommandMap, CommandName } from './commands.js'
-import { createChordRuntime } from '../chords/runtime.js'
+import { createChordRuntime, registryRuntimeControl } from '../chords/runtime.js'
 import { detectPlatform } from '../platform.js'
 import { createKeyContext, parseKeyContext } from '../context/key-context.js'
 import { compileKeymap, resolveKeymapNode } from './keymap.js'
@@ -110,6 +110,10 @@ export type Dispatcher<Source, Commands extends CommandMap = AnyCommands> = {
   /** Contexts from the outermost node to the focused one. */
   readonly contextStack: () => readonly KeyContext[]
   readonly setKeymap: (entries: readonly KeymapEntry<Commands>[]) => void
+  readonly [registryRuntimeControl]?: {
+    readonly refreshKeymap: (entries: readonly KeymapEntry<Commands>[]) => void
+    readonly clearPending: (outcome?: ChordOutcome) => void
+  }
   /** Offers a key; true means a binding took it. False leaves it to default input handling. */
   readonly handleKey: (input: KeyInput, source: Source, inScope?: boolean) => boolean
   /** Runs a command along the focus path without a key. */
@@ -366,6 +370,13 @@ export function createDispatcher<Source = unknown, Commands extends CommandMap =
     commandRevision += 1
     runtime.updateTrie(keymap.root)
   }
+  function refreshKeymap(entries: readonly KeymapEntry<Commands>[]) {
+    keymap = compileKeymap<Commands>(entries, platform)
+    runtime[registryRuntimeControl]?.swapTrie(keymap.root)
+  }
+  function clearPending(outcome?: ChordOutcome) {
+    runtime[registryRuntimeControl]?.clearPending(outcome)
+  }
   function cancel(outcome?: ChordOutcome) {
     commandRevision += 1
     runtime.cancel(outcome)
@@ -384,6 +395,7 @@ export function createDispatcher<Source = unknown, Commands extends CommandMap =
     hasNode,
     contextStack: () => stackFor(focusPath()),
     setKeymap,
+    [registryRuntimeControl]: { refreshKeymap, clearPending },
     handleKey: runtime.handleKey,
     dispatchCommand: (...[command, args]) => runCommand(focusPath(), command, args, null, null),
     dispatchCommandFrom: (node, ...[command, args]) =>

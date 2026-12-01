@@ -1,6 +1,13 @@
 import { isModifierKey } from '../parse.js'
 import { isPrintableKey } from '../_keyboard-event.js'
 import { buildKeymapTrie, trieStep } from './trie.js'
+
+export const registryRuntimeControl = Symbol('registryRuntimeControl')
+
+export type RegistryRuntimeControl<Payload> = {
+  readonly swapTrie: (trie: KeymapNode<Payload>) => void
+  readonly clearPending: (outcome?: ChordOutcome) => void
+}
 import type { KeyInput } from '../key-input.js'
 import type { KeymapEdge, KeymapNode } from './trie.js'
 import type {
@@ -87,6 +94,7 @@ export type ChordRuntime<Payload, Source> = {
   /** Forgets held keys, for blur and hidden tabs where their release never arrives. */
   readonly releaseAll: () => void
   readonly updateTrie: (trie: KeymapNode<Payload>) => void
+  readonly [registryRuntimeControl]?: RegistryRuntimeControl<Payload>
   readonly updateBindings: (bindings: readonly KeymapBinding<Payload>[]) => void
   readonly setEnabled: (enabled: boolean) => void
   /** Cancels pending state and invalidates active dispatch/recovery, including detached buffers. */
@@ -190,9 +198,9 @@ export function createChordRuntime<Payload, Context, Source>(
     if (operation.focusSnapshot || !options.currentFocus) return
     operation.focusSnapshot = { focus: options.currentFocus() }
   }
-  function changedPending(): number {
+  function changedPending(assignActive = true): number {
     pendingRevision += 1
-    if (activeOperation) activeOperation.pendingRevision = pendingRevision
+    if (assignActive && activeOperation) activeOperation.pendingRevision = pendingRevision
     return pendingRevision
   }
 
@@ -229,12 +237,12 @@ export function createChordRuntime<Payload, Context, Source>(
     const ended = endPending()
     if (!disposed || outcome === 'disposed') report(ended, outcome, null)
   }
-  function endPending(): Pending<Payload, Source> {
+  function endPending(assignActive = true): Pending<Payload, Source> {
     const ended = pending!
     pending = null
     pendingLabel = null
     clearTimeout(timer)
-    const revision = changedPending()
+    const revision = changedPending(assignActive)
     syncCapture()
     notifyPending(revision)
     return ended
@@ -444,6 +452,7 @@ export function createChordRuntime<Payload, Context, Source>(
     return 'chord'
   }
   function match(input: KeyInput, source: Source): Ownership | null {
+    // Dispatcher IME policy: the IME owns all keys during composition.
     if (!enabled || input.composing) return null
     if (isModifierKey(input.key)) return pending ? ownChord(source) : null
     if (pending && input.repeat) return ownChord(source)
@@ -630,6 +639,14 @@ export function createChordRuntime<Payload, Context, Source>(
     trie = next
     cancel('superseded')
   }
+  function swapTrie(next: KeymapNode<Payload>) {
+    trie = next
+  }
+  function clearPending(outcome: ChordOutcome = 'superseded') {
+    if (!pending) return
+    const ended = endPending(false)
+    if (!disposed || outcome === 'disposed') report(ended, outcome, null)
+  }
   function setEnabled(next: boolean) {
     enabled = next
     if (!enabled) cancel('disabled')
@@ -653,6 +670,7 @@ export function createChordRuntime<Payload, Context, Source>(
     releaseAll,
     updateBindings,
     updateTrie,
+    [registryRuntimeControl]: { swapTrie, clearPending },
     setEnabled,
     cancel,
     dispose,
