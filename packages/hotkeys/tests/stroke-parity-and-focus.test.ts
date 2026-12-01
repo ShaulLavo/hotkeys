@@ -669,6 +669,31 @@ describe('HotkeyRegistry focus-tree, availability, and snapshot publication', ()
     expect(outer.defaultPrevented).toBe(true)
   })
 
+  it('does not re-arm a disposed chord when mismatch recovery clears a nested pending chord', () => {
+    const registry = track(createHotkeyRegistry({ document }))
+    const removedChord = registry.register(['F11', 'F12'], vi.fn(), {
+      platform: 'linux',
+      ignoreInputs: false,
+    })
+    const shortF8 = vi.fn(() => {
+      document.dispatchEvent(makeEvent('keydown', { key: 'F9', code: 'F9' }))
+      removedChord.dispose()
+    })
+    registry.register('F8', shortF8, { platform: 'linux', ignoreInputs: false })
+    registry.register(['F8', 'F10'], vi.fn(), { platform: 'linux', ignoreInputs: false })
+    registry.register(['F9', 'F12'], vi.fn(), { platform: 'linux', ignoreInputs: false })
+
+    document.dispatchEvent(makeEvent('keydown', { key: 'F8', code: 'F8' }))
+    expect(registry.dispatcher.pending()?.keys).toBe('F8')
+
+    const mismatch = makeEvent('keydown', { key: 'F11', code: 'F11' })
+    document.dispatchEvent(mismatch)
+
+    expect(shortF8).toHaveBeenCalledTimes(1)
+    expect(registry.dispatcher.pending()).toBeNull()
+    expect(mismatch.defaultPrevented).toBe(false)
+  })
+
   it('invalidates the live trie and cancels pending chords when a registration subscriber throws', () => {
     const registry = track(createHotkeyRegistry({ document }))
     const singleF8 = vi.fn()

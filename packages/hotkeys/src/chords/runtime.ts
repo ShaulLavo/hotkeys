@@ -198,9 +198,9 @@ export function createChordRuntime<Payload, Context, Source>(
     if (operation.focusSnapshot || !options.currentFocus) return
     operation.focusSnapshot = { focus: options.currentFocus() }
   }
-  function changedPending(): number {
+  function changedPending(assignActive = true): number {
     pendingRevision += 1
-    if (activeOperation) activeOperation.pendingRevision = pendingRevision
+    if (assignActive && activeOperation) activeOperation.pendingRevision = pendingRevision
     return pendingRevision
   }
 
@@ -237,12 +237,12 @@ export function createChordRuntime<Payload, Context, Source>(
     const ended = endPending()
     if (!disposed || outcome === 'disposed') report(ended, outcome, null)
   }
-  function endPending(): Pending<Payload, Source> {
+  function endPending(assignActive = true): Pending<Payload, Source> {
     const ended = pending!
     pending = null
     pendingLabel = null
     clearTimeout(timer)
-    const revision = changedPending()
+    const revision = changedPending(assignActive)
     syncCapture()
     notifyPending(revision)
     return ended
@@ -644,7 +644,7 @@ export function createChordRuntime<Payload, Context, Source>(
   }
   function clearPending(outcome: ChordOutcome = 'superseded') {
     if (!pending) return
-    const ended = endPending()
+    const ended = endPending(false)
     if (!disposed || outcome === 'disposed') report(ended, outcome, null)
   }
   function setEnabled(next: boolean) {
