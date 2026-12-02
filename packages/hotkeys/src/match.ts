@@ -1,8 +1,7 @@
-import { matchKeyInput } from './_match.js'
+import { areParsedHotkeysEqual, matchKeyInput } from './_match.js'
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
 import { parseHotkey } from './parse.js'
 import { detectPlatform } from './platform.js'
-import { keysEqual } from './_keyboard-event.js'
 import type {
   Hotkey,
   HotkeyCallback,
@@ -207,13 +206,5 @@ export function areHotkeysEqual(
   right: RegisterableHotkey | ParsedHotkey,
   platform = detectPlatform(),
 ): boolean {
-  const a = parseHotkey(left, platform)
-  const b = parseHotkey(right, platform)
-  return (
-    a.ctrl === b.ctrl &&
-    a.alt === b.alt &&
-    a.shift === b.shift &&
-    a.meta === b.meta &&
-    (a.code !== undefined || b.code !== undefined ? a.code === b.code : keysEqual(a.key, b.key))
-  )
+  return areParsedHotkeysEqual(parseHotkey(left, platform), parseHotkey(right, platform))
 }

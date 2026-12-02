@@ -1,13 +1,9 @@
 import { createStore, readonlyStore } from './_store.js'
 import type { ReadonlyStore } from './_store.js'
 import { findHotkeyConflicts } from './conflicts.js'
-import { beginRecording, captureRecordingEvent, endRecording } from './_recording-guard.js'
-import { chordRejection, hotkeyChordFromKeydown } from './_recorder-chord.js'
-import { keyInputFromKeyboardEvent } from './adapters/browser.js'
-import { isModifierKey, parseHotkey } from './parse.js'
-import { validateHotkey } from './validate.js'
+import { captureRecordedChord, startRecordingSession } from './_recorder-chord.js'
+import { parseHotkey } from './parse.js'
 import { detectPlatform } from './platform.js'
-import { shouldIgnoreInputEvent } from './_event-target.js'
 import type { HotkeyRecorderValidationContext, RecorderOptions } from './recorder-options.js'
 import type { Hotkey } from './hotkey.types.js'
 
@@ -94,7 +90,7 @@ export class HotkeyRecorder {
    */
   readonly store: ReadonlyStore<HotkeyRecorderState> = readonlyStore(this.#store)
 
-  #keydownHandler: ((event: KeyboardEvent) => void) | null = null
+  #stopSession: (() => void) | null = null
   #options: HotkeyRecorderOptions
   #platform: 'mac' | 'windows' | 'linux'
 
@@ -124,131 +120,77 @@ export class HotkeyRecorder {
    */
   start(): void {
     // Prevent starting recording if already recording
-    if (this.#keydownHandler) {
+    if (this.#stopSession) {
       return
     }
 
-    beginRecording(this)
-    // Update store state
     this.#store.setState(() => ({
       isRecording: true,
       recordedHotkey: null,
     }))
 
-    // Create keydown handler
-    const handler = (event: KeyboardEvent) => {
-      // Check if we're still recording (handler might be called after stop/cancel)
-      if (!this.#keydownHandler) {
-        return
-      }
+    this.#stopSession = startRecordingSession(
+      this,
+      () => this.#options,
+      this.#platform,
+      () => this.cancel(),
+      () => {
+        this.stop()
+        this.#options.onClear?.()
+      },
+      (event, platform) => {
+        const finalHotkey = captureRecordedChord(event, this.#options, platform)
+        if (finalHotkey === null) return
+        this.#completeRecord(event, finalHotkey, platform)
+      },
+    )
+  }
 
-      // If ignoreInputs is enabled (default) and focus is in an input element,
-      // let the event pass through so the user can type normally.
-      // Escape is the exception — it should always cancel recording.
-      if (
-        this.#options.ignoreInputs !== false &&
-        event.key !== 'Escape' &&
-        shouldIgnoreInputEvent(event, document, document)
-      )
-        return
-
-      const platform = this.#options.platform ?? this.#platform
-      if (keyInputFromKeyboardEvent(event, platform).composing) return
-      captureRecordingEvent(event)
-      event.preventDefault()
-      event.stopPropagation()
-      if (event.repeat) return
-
-      // Handle Escape to cancel
-      if (event.key === 'Escape') {
-        this.cancel()
-        return
-      }
-
-      // Handle Backspace/Delete to clear shortcut
-      if (event.key === 'Backspace' || event.key === 'Delete') {
-        if (!event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
-          this.stop()
-          this.#options.onClear?.()
-          return
-        }
-      }
-
-      if (isModifierKey(event.key) || event.key === 'AltGraph') return
-      const rejection = chordRejection(event, { ...this.#options, platform })
-      if (rejection) {
-        this.#options.onReject?.(rejection)
-        return
-      }
-      const finalHotkey = hotkeyChordFromKeydown(
-        event,
-        platform,
-        this.#options.recordBy,
-        this.#options.modifierMode,
-      )
-      if (finalHotkey === null) {
-        return
-      }
-
-      const validation = validateHotkey(finalHotkey)
-      if (!validation.valid) {
-        this.#options.onReject?.({
-          reason: 'invalid',
-          message: validation.errors.join('; '),
-          hotkey: finalHotkey,
-        })
-        return
-      }
-      const accepted = this.#options.validate?.(finalHotkey, {
-        event,
-        parsedHotkey: parseHotkey(finalHotkey, platform),
+  #completeRecord(
+    event: KeyboardEvent,
+    finalHotkey: Hotkey,
+    platform: 'mac' | 'windows' | 'linux',
+  ): void {
+    const accepted = this.#options.validate?.(finalHotkey, {
+      event,
+      parsedHotkey: parseHotkey(finalHotkey, platform),
+    })
+    if (accepted !== undefined && accepted !== true) {
+      this.#options.onReject?.({
+        reason: 'validation',
+        message: typeof accepted === 'string' ? accepted : 'This shortcut is not allowed.',
+        hotkey: finalHotkey,
       })
-      if (accepted !== undefined && accepted !== true) {
+      return
+    }
+    if (this.#options.detectConflicts) {
+      const conflicts = findHotkeyConflicts(finalHotkey, {
+        ...(typeof this.#options.detectConflicts === 'object' ? this.#options.detectConflicts : {}),
+        platform,
+        events: [event],
+      })
+      if (conflicts.length) {
         this.#options.onReject?.({
-          reason: 'validation',
-          message: typeof accepted === 'string' ? accepted : 'This shortcut is not allowed.',
+          reason: 'conflict',
+          message: 'This shortcut conflicts with a registered binding.',
           hotkey: finalHotkey,
+          conflicts,
         })
         return
       }
-      if (this.#options.detectConflicts) {
-        const conflicts = findHotkeyConflicts(finalHotkey, {
-          ...(typeof this.#options.detectConflicts === 'object'
-            ? this.#options.detectConflicts
-            : {}),
-          platform,
-          events: [event],
-        })
-        if (conflicts.length) {
-          this.#options.onReject?.({
-            reason: 'conflict',
-            message: 'This shortcut conflicts with a registered binding.',
-            hotkey: finalHotkey,
-            conflicts,
-          })
-          return
-        }
-      }
-      endRecording(this)
-      // Remove listener FIRST to prevent any additional events
-      const handlerToRemove = this.#keydownHandler as ((event: KeyboardEvent) => void) | null
-      if (handlerToRemove) {
-        this.#removeListener(handlerToRemove)
-        this.#keydownHandler = null
-      }
-
-      // Update store state immediately
-      this.#store.setState(() => ({
-        isRecording: false,
-        recordedHotkey: finalHotkey,
-      }))
-
-      // Call callback AFTER listener is removed and state is set
-      this.#options.onRecord(finalHotkey)
     }
+    // Remove listener FIRST to prevent any additional events
+    this.#stopSession?.()
+    this.#stopSession = null
 
-    this.#keydownHandler = handler
-    this.#addListener(handler)
+    // Update store state immediately
+    this.#store.setState(() => ({
+      isRecording: false,
+      recordedHotkey: finalHotkey,
+    }))
+
+    // Call callback AFTER listener is removed and state is set
+    this.#options.onRecord(finalHotkey)
   }
 
   /**
@@ -257,12 +199,8 @@ export class HotkeyRecorder {
    * Removes the event listener and resets the recording state.
    */
   stop(): void {
-    endRecording(this)
-    // Remove event listener immediately
-    if (this.#keydownHandler) {
-      this.#removeListener(this.#keydownHandler)
-      this.#keydownHandler = null
-    }
+    this.#stopSession?.()
+    this.#stopSession = null
 
     // Update store state
     this.#store.setState(() => ({
@@ -280,28 +218,6 @@ export class HotkeyRecorder {
   cancel(): void {
     this.stop()
     this.#options.onCancel?.()
-  }
-
-  /**
-   * Adds the keydown event listener to the document.
-   */
-  #addListener(handler: (event: KeyboardEvent) => void): void {
-    if (typeof document === 'undefined') {
-      return // SSR safety
-    }
-
-    document.addEventListener('keydown', handler, true)
-  }
-
-  /**
-   * Removes the keydown event listener from the document.
-   */
-  #removeListener(handler: (event: KeyboardEvent) => void): void {
-    if (typeof document === 'undefined') {
-      return
-    }
-
-    document.removeEventListener('keydown', handler, true)
   }
 
   /**

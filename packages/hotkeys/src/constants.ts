@@ -98,7 +98,7 @@ export const MODIFIER_ALIASES: Record<string, CanonicalModifier | 'Mod'> = {
  * Used for validation and type checking. Letter keys are matched case-insensitively
  * in hotkey matching, but normalized to uppercase in canonical form.
  */
-export const LETTER_KEYS = new Set<LetterKey>([
+const LETTER_KEYS = new Set<LetterKey>([
   'A',
   'B',
   'C',
@@ -134,7 +134,7 @@ export const LETTER_KEYS = new Set<LetterKey>([
  * so they're excluded from Shift-based hotkey combinations to avoid
  * layout-dependent behavior.
  */
-export const NUMBER_KEYS = new Set<NumberKey>(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
+const NUMBER_KEYS = new Set<NumberKey>(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
 
 /**
  * Set of all valid function keys (F1-F24).
@@ -176,7 +176,7 @@ export const FUNCTION_KEYS = new Set<FunctionKey>([
  * These keys are commonly combined with modifiers for selection (Shift+ArrowUp) or
  * navigation shortcuts (Alt+ArrowLeft for back).
  */
-export const NAVIGATION_KEYS = new Set<NavigationKey>([
+const NAVIGATION_KEYS = new Set<NavigationKey>([
   'ArrowUp',
   'ArrowDown',
   'ArrowLeft',
@@ -194,14 +194,7 @@ export const NAVIGATION_KEYS = new Set<NavigationKey>([
  * special actions (Escape, Space). These keys are frequently combined with modifiers
  * for editor shortcuts (Mod+Enter to submit, Shift+Tab to go back).
  */
-export const EDITING_KEYS = new Set<EditingKey>([
-  'Enter',
-  'Escape',
-  'Space',
-  'Tab',
-  'Backspace',
-  'Delete',
-])
+const EDITING_KEYS = new Set<EditingKey>(['Enter', 'Escape', 'Space', 'Tab', 'Backspace', 'Delete'])
 
 /**
  * Set of all valid punctuation keys commonly used in keyboard shortcuts.
@@ -215,7 +208,7 @@ export const EDITING_KEYS = new Set<EditingKey>([
  * Note: Punctuation keys are affected by Shift (Shift+',' → '<' on US layout),
  * so they're excluded from Shift-based hotkey combinations to avoid layout-dependent behavior.
  */
-export const PUNCTUATION_KEYS = new Set<PunctuationKey>([
+const PUNCTUATION_KEYS = new Set<PunctuationKey>([
   '/',
   '[',
   ']',

@@ -1,13 +1,9 @@
 import { createStore, readonlyStore } from './_store.js'
 import type { ReadonlyStore } from './_store.js'
 import { findHotkeyConflicts } from './conflicts.js'
-import { beginRecording, captureRecordingEvent, endRecording } from './_recording-guard.js'
-import { chordRejection, hotkeyChordFromKeydown } from './_recorder-chord.js'
-import { keyInputFromKeyboardEvent } from './adapters/browser.js'
-import { isModifierKey, parseHotkey } from './parse.js'
-import { validateHotkey } from './validate.js'
+import { captureRecordedChord, startRecordingSession } from './_recorder-chord.js'
+import { parseHotkey } from './parse.js'
 import { detectPlatform } from './platform.js'
-import { shouldIgnoreInputEvent } from './_event-target.js'
 import type {
   HotkeySequenceRecorderValidationContext,
   RecorderOptions,
@@ -107,7 +103,7 @@ export class HotkeySequenceRecorder {
 
   readonly store: ReadonlyStore<HotkeySequenceRecorderState> = readonlyStore(this.#store)
 
-  #keydownHandler: ((event: KeyboardEvent) => void) | null = null
+  #stopSession: (() => void) | null = null
   #options: HotkeySequenceRecorderOptions
   #platform: 'mac' | 'windows' | 'linux'
   #events: Array<KeyboardEvent> = []
@@ -136,7 +132,7 @@ export class HotkeySequenceRecorder {
       ...defaultHotkeySequenceRecorderOptions,
       ...options,
     }
-    if (timeoutChanged && this.#keydownHandler) this.#scheduleIdleTimer()
+    if (timeoutChanged && this.#stopSession) this.#scheduleIdleTimer()
   }
 
   /** Cancels a pending idle commit so it cannot fire after editing or stopping. */
@@ -160,7 +156,7 @@ export class HotkeySequenceRecorder {
     }
     this.#idleTimer = setTimeout(() => {
       this.#idleTimer = null
-      if (!this.#keydownHandler) {
+      if (!this.#stopSession) {
         return
       }
       if (this.store.state.steps.length >= 1) {
@@ -179,115 +175,68 @@ export class HotkeySequenceRecorder {
 
   /** Starts a fresh recording; repeated starts during an active session are ignored. */
   start(): void {
-    if (this.#keydownHandler) {
+    if (this.#stopSession) {
       return
     }
 
     this.#clearIdleTimer()
     this.#events = []
-    beginRecording(this)
     this.#store.setState(() => ({
       isRecording: true,
       steps: [],
       recordedSequence: null,
     }))
 
-    const handler = (event: KeyboardEvent) => {
-      if (!this.#keydownHandler) {
-        return
-      }
+    this.#stopSession = startRecordingSession(
+      this,
+      () => this.#options,
+      this.#platform,
+      () => this.cancel(),
+      () => this.#handleClearKey(),
+      (event, platform) => this.#handleChordKey(event, platform),
+    )
+  }
 
-      // If ignoreInputs is enabled (default) and focus is in an input element,
-      // let the event pass through so the user can type normally.
-      // Escape is the exception — it should always cancel recording.
-      if (
-        this.#options.ignoreInputs !== false &&
-        event.key !== 'Escape' &&
-        shouldIgnoreInputEvent(event, document, document)
-      )
-        return
-
-      const platform = this.#options.platform ?? this.#platform
-      if (keyInputFromKeyboardEvent(event, platform).composing) return
-      captureRecordingEvent(event)
-      event.preventDefault()
-      event.stopPropagation()
-      if (event.repeat) return
-
-      if (event.key === 'Escape') {
-        this.cancel()
-        return
-      }
-
-      if (event.key === 'Backspace' || event.key === 'Delete') {
-        if (!event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
-          const steps = this.store.state.steps
-          if (steps.length === 0) {
-            this.stop()
-            this.#options.onClear?.()
-            return
-          }
-          this.#events.pop()
-          this.#patchSteps((prev) => prev.slice(0, -1))
-          const next = this.store.state.steps
-          if (next.length === 0) {
-            this.#clearIdleTimer()
-          } else {
-            this.#scheduleIdleTimer()
-          }
-          return
-        }
-      }
-
-      const enterCommits =
-        resolvedCommitOnEnter(this.#options) &&
-        event.key === 'Enter' &&
-        !event.ctrlKey &&
-        !event.shiftKey &&
-        !event.altKey &&
-        !event.metaKey
-
-      if (enterCommits && this.store.state.steps.length >= 1) {
-        this.commit()
-        return
-      }
-
-      if (enterCommits && this.store.state.steps.length === 0) {
-        return
-      }
-
-      if (isModifierKey(event.key) || event.key === 'AltGraph') return
-      const rejection = chordRejection(event, { ...this.#options, platform })
-      if (rejection) {
-        this.#options.onReject?.(rejection)
-        return
-      }
-      const finalHotkey = hotkeyChordFromKeydown(
-        event,
-        platform,
-        this.#options.recordBy,
-        this.#options.modifierMode,
-      )
-      if (finalHotkey === null) {
-        return
-      }
-
-      const validation = validateHotkey(finalHotkey)
-      if (!validation.valid) {
-        this.#options.onReject?.({
-          reason: 'invalid',
-          message: validation.errors.join('; '),
-          hotkey: finalHotkey,
-        })
-        return
-      }
-      this.#events.push(event)
-      this.#patchSteps((prev) => prev.concat([finalHotkey]))
+  #handleClearKey(): void {
+    if (this.store.state.steps.length === 0) {
+      this.stop()
+      this.#options.onClear?.()
+      return
+    }
+    this.#events.pop()
+    this.#patchSteps((prev) => prev.slice(0, -1))
+    if (this.store.state.steps.length === 0) {
+      this.#clearIdleTimer()
+    } else {
       this.#scheduleIdleTimer()
     }
+  }
 
-    this.#keydownHandler = handler
-    this.#addListener(handler)
+  #handleChordKey(event: KeyboardEvent, platform: 'mac' | 'windows' | 'linux'): void {
+    const enterCommits =
+      resolvedCommitOnEnter(this.#options) &&
+      event.key === 'Enter' &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.metaKey
+
+    if (enterCommits && this.store.state.steps.length >= 1) {
+      this.commit()
+      return
+    }
+
+    if (enterCommits && this.store.state.steps.length === 0) {
+      return
+    }
+
+    const finalHotkey = captureRecordedChord(event, this.#options, platform)
+    if (finalHotkey === null) {
+      return
+    }
+    this.#events.push(event)
+    this.#patchSteps((prev) => prev.concat([finalHotkey]))
+    this.#scheduleIdleTimer()
   }
 
   /**
@@ -330,13 +279,9 @@ export class HotkeySequenceRecorder {
         return
       }
     }
-    endRecording(this)
     this.#events = []
-
-    if (this.#keydownHandler) {
-      this.#removeListener(this.#keydownHandler)
-      this.#keydownHandler = null
-    }
+    this.#stopSession?.()
+    this.#stopSession = null
     this.#clearIdleTimer()
 
     this.#store.setState(() => ({
@@ -350,12 +295,9 @@ export class HotkeySequenceRecorder {
 
   /** Stops and discards in-progress steps without invoking onCancel. */
   stop(): void {
-    endRecording(this)
     this.#events = []
-    if (this.#keydownHandler) {
-      this.#removeListener(this.#keydownHandler)
-      this.#keydownHandler = null
-    }
+    this.#stopSession?.()
+    this.#stopSession = null
     this.#clearIdleTimer()
     this.#store.setState(() => ({
       isRecording: false,
@@ -368,22 +310,6 @@ export class HotkeySequenceRecorder {
   cancel(): void {
     this.stop()
     this.#options.onCancel?.()
-  }
-
-  /** Captures keydowns before application handlers, with an SSR-safe document check. */
-  #addListener(handler: (event: KeyboardEvent) => void): void {
-    if (typeof document === 'undefined') {
-      return
-    }
-    document.addEventListener('keydown', handler, true)
-  }
-
-  /** Detaches the capture listener when recording ends. */
-  #removeListener(handler: (event: KeyboardEvent) => void): void {
-    if (typeof document === 'undefined') {
-      return
-    }
-    document.removeEventListener('keydown', handler, true)
   }
 
   [Symbol.dispose](): void {

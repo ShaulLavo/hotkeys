@@ -7,7 +7,7 @@ import {
 } from './_keyboard-event.js'
 import type { KeyInput } from './key-input.js'
 
-export type StrokeCandidateSource = 'key' | 'code' | 'fallback'
+type StrokeCandidateSource = 'key' | 'code' | 'fallback'
 
 export type StrokeCandidate = {
   readonly source: StrokeCandidateSource

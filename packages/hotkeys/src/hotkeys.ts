@@ -25,11 +25,10 @@ import type {
   RawHotkey,
 } from './hotkey.types.js'
 
-export type { ConflictBehavior }
 export type HotkeyTarget = HTMLElement | Document | Window
-export type Target = HotkeyTarget
+type Target = HotkeyTarget
 /** One stroke, or several pressed in turn (`['Mod+K', 'Mod+C']`). */
-export type HotkeyKeys = HotkeyInput
+type HotkeyKeys = HotkeyInput
 
 export interface HotkeyOptions {
   /** How registration or an option update handles conflicting strokes, target, and event type. Defaults to 'warn'. */
@@ -79,7 +78,7 @@ export interface HotkeyRegistration {
   dispose: () => void
   [Symbol.dispose]: () => void
 }
-export type HotkeyRegistrationHandle = HotkeyRegistration
+type HotkeyRegistrationHandle = HotkeyRegistration
 
 export type HotkeyRegistry = {
   readonly register: (

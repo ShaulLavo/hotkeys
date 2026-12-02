@@ -7,7 +7,7 @@ import { parseContextPredicate, predicateDepth } from '../context/predicate.js'
 import type { KeyInput } from '../key-input.js'
 import type { KeyContext } from '../context/key-context.js'
 import type { ContextPredicate } from '../context/predicate.js'
-import type { KeyChord, KeymapBinding, KeymapPlatform } from '../chords/types.js'
+import type { KeymapBinding, KeymapPlatform } from '../chords/types.js'
 import type { KeymapSelection } from '../chords/runtime.js'
 import type { KeymapEdge, KeymapNode } from '../chords/trie.js'
 
@@ -16,8 +16,6 @@ import type { KeymapEdge, KeymapNode } from '../chords/trie.js'
  * (another editor's keys), a pack (vim), the user. A stronger source wins ties.
  */
 export type BindingSource = 'default' | 'base' | 'pack' | 'user'
-/** A chord as strokes, or one string with strokes separated by spaces (`'Mod+K Mod+C'`). */
-export type BindingKeys = KeyChord | string
 
 /**
  * A key→command pair, active where `context` matches the focus path. `command: null`

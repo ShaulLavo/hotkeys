@@ -1,6 +1,6 @@
 import { detectPlatform } from './platform.js'
 import { parseRegisterableHotkey } from './parse.js'
-import { keysEqual } from './_keyboard-event.js'
+import { areParsedHotkeysEqual } from './_match.js'
 import { matchesKeyboardEvent } from './match.js'
 import { getHotkeyRegistry } from './hotkeys.js'
 import type { HotkeyRegistrationView, HotkeyRegistry } from './hotkeys.js'
@@ -79,12 +79,7 @@ export function findHotkeyConflicts(
     // Compare only the common prefix: a shorter sequence can collide with a longer one.
     return parsed.slice(0, Math.min(parsed.length, bindings.length)).every((a, index) => {
       const b = bindings[index]!
-      const same =
-        a.ctrl === b.ctrl &&
-        a.alt === b.alt &&
-        a.shift === b.shift &&
-        a.meta === b.meta &&
-        (a.code !== undefined || b.code !== undefined ? a.code === b.code : keysEqual(a.key, b.key))
+      const same = areParsedHotkeysEqual(a, b)
       // A source event can establish code/key overlap without guessing its layout.
       const event = options.events?.[index]
       return (
