@@ -53,9 +53,9 @@ interface StartGuardRecorder {
  * Verifies that `start()` activates recording suppression and session ownership before
  * notifying synchronous store subscribers.
  */
-export function expectStartGuardsBeforeNotify(
-  create: (onRecord: () => void) => StartGuardRecorder,
-  assertIdleAfterStop: (recorder: StartGuardRecorder, onRecord: ReturnType<typeof vi.fn>) => void,
+export function expectStartGuardsBeforeNotify<Recorder extends StartGuardRecorder>(
+  create: (onRecord: () => void) => Recorder,
+  assertIdleAfterStop: (recorder: Recorder, onRecord: ReturnType<typeof vi.fn>) => void,
 ): void {
   const registry = createHotkeyRegistry()
   const registeredCallback = vi.fn()
@@ -85,11 +85,12 @@ export function expectStartGuardsBeforeNotify(
     if (!reentrant.store.state.isRecording || reentered) return
     reentered = true
     reentrant.start()
+    reentrant.stop()
   })
   try {
     reentrant.start()
     expect(reentered).toBe(true)
-    reentrant.stop()
+    expect(reentrant.store.state.isRecording).toBe(false)
     document.dispatchEvent(createKeyboardEvent('keydown', 'g'))
     assertIdleAfterStop(reentrant, reentrantOnRecord)
   } finally {

@@ -250,15 +250,16 @@ describe.each(['key', 'code', undefined] as const)(
 
         document.body.removeChild(input)
       })
-      it('activates recording suppression and session ownership before notifying subscribers', () => {
-        expectStartGuardsBeforeNotify(
-          (onRecord) => createRecorder({ recordBy, onRecord }),
-          (recorder, onRecord) => {
-            expect(onRecord).not.toHaveBeenCalled()
-            expect((recorder as HotkeySequenceRecorder).store.state.steps).toEqual([])
-          },
-        )
-      })
+    })
+
+    it('activates recording suppression and session ownership before notifying subscribers', () => {
+      expectStartGuardsBeforeNotify(
+        (onRecord) => createRecorder({ recordBy, onRecord }),
+        (recorder, onRecord) => {
+          expect(onRecord).not.toHaveBeenCalled()
+          expect(recorder.store.state.steps).toEqual([])
+        },
+      )
     })
   },
 )
