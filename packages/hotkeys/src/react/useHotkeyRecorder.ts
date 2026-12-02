@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useState } from 'react'
 import { HotkeyRecorder } from '@shaulavo/hotkeys'
 import { useRegistryOptions } from './_registry-context.js'
-import { useStoreSelector } from './_use-browser-store.js'
+import { useRecorderControls } from './_use-recorder.js'
 import type { Hotkey, HotkeyRecorderOptions } from '@shaulavo/hotkeys'
 
 export interface ReactHotkeyRecorder {
@@ -63,19 +63,12 @@ export function useHotkeyRecorder(options: HotkeyRecorderOptions): ReactHotkeyRe
   }
 
   const [recorder] = useState(() => new HotkeyRecorder(mergedOptions))
-
-  // Callbacks in the options must see the latest render's values.
-  useLayoutEffect(() => {
-    recorder.replaceOptions(mergedOptions)
-  })
-
-  const { isRecording, recordedHotkey } = useStoreSelector(recorder.store, (state) => state)
-
-  useEffect(() => () => recorder.dispose(), [recorder])
-
-  const startRecording = useCallback(() => recorder.start(), [recorder])
-  const stopRecording = useCallback(() => recorder.stop(), [recorder])
-  const cancelRecording = useCallback(() => recorder.cancel(), [recorder])
+  const {
+    state: { isRecording, recordedHotkey },
+    startRecording,
+    stopRecording,
+    cancelRecording,
+  } = useRecorderControls(recorder, mergedOptions)
 
   return {
     isRecording,

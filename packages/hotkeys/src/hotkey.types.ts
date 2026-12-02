@@ -15,7 +15,7 @@ import type { CanonicalModifier, Key, LogicalKey } from './key.types.js'
  * This enables cross-platform hotkey definitions that automatically adapt to the platform.
  * For example, `Mod+S` becomes `Command+S` on Mac and `Ctrl+S` on Windows/Linux.
  */
-export type SingleModifierHotkey =
+type SingleModifierHotkey =
   | `Control+${Key}`
   | `Alt+${Key}`
   | `Shift+${Key}`
@@ -31,7 +31,7 @@ export type SingleModifierHotkey =
  *   - `Mod+Control` duplicates `Control` on Windows/Linux (Mod = Control)
  *   - `Mod+Meta` duplicates `Meta` on macOS (Mod = Meta)
  */
-export type TwoModifierHotkey =
+type TwoModifierHotkey =
   | `Control+Alt+${Key}`
   | `Control+Shift+${Key}`
   | `Control+Meta+${Key}`
@@ -50,7 +50,7 @@ export type TwoModifierHotkey =
  *   - `Mod+Control+Shift` duplicates `Control` on Windows/Linux (Mod = Control)
  *   - `Mod+Shift+Meta` duplicates `Meta` on macOS (Mod = Meta)
  */
-export type ThreeModifierHotkey =
+type ThreeModifierHotkey =
   | `Control+Alt+Shift+${Key}`
   | `Control+Alt+Meta+${Key}`
   | `Control+Shift+Meta+${Key}`
@@ -69,7 +69,7 @@ export type ThreeModifierHotkey =
  * - `Mod+Control+Alt+Shift` → duplicates `Control` on Windows/Linux
  * - `Mod+Alt+Shift+Meta` → duplicates `Meta` on macOS
  */
-export type FourModifierHotkey = `Control+Alt+Shift+Meta+${Key}`
+type FourModifierHotkey = `Control+Alt+Shift+Meta+${Key}`
 
 /**
  * A type-safe hotkey string.

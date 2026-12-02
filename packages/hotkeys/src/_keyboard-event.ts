@@ -46,12 +46,12 @@ export function splitHotkeyParts(hotkey: string): Array<string> {
 }
 
 /** Identifies ASCII letters whose layout-produced value takes precedence over positional fallbacks. */
-export function isAsciiLetter(key: string): boolean {
+function isAsciiLetter(key: string): boolean {
   return /^[A-Za-z]$/.test(key)
 }
 
 /** Identifies a single Latin-script character, including accented letters. */
-export function isLatinLetter(key: string): boolean {
+function isLatinLetter(key: string): boolean {
   return /^\p{Script_Extensions=Latin}$/u.test(key)
 }
 

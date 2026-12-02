@@ -40,7 +40,7 @@ export type CommandHandler<
   Name extends CommandName<Commands> = CommandName<Commands>,
 > = (event: CommandEvent<Source, Commands, Name>) => boolean | void
 
-export type CommandHandlers<Source, Commands extends CommandMap> = {
+type CommandHandlers<Source, Commands extends CommandMap> = {
   readonly [Name in CommandName<Commands>]?: CommandHandler<Source, Commands, Name>
 }
 

@@ -4,7 +4,7 @@ import { buildKeymapTrie, trieStep } from './trie.js'
 
 export const registryRuntimeControl = Symbol('registryRuntimeControl')
 
-export type RegistryRuntimeControl<Payload> = {
+type RegistryRuntimeControl<Payload> = {
   readonly swapTrie: (trie: KeymapNode<Payload>) => void
   readonly clearPending: (outcome?: ChordOutcome) => void
 }

@@ -627,6 +627,36 @@ it('tracks target removal after its detached container moves into a shadow root'
   }
 })
 
+function renderFocusOwner(
+  dispatcher: ReturnType<typeof createBrowserDispatcher>,
+  command: () => void,
+  Targets: (props: { target: React.RefObject<HTMLButtonElement | null> }) => React.JSX.Element,
+) {
+  function Owner() {
+    const target = useRef<HTMLButtonElement>(null)
+    useFocusNode({ target, commands: { go: command } })
+    return <Targets target={target} />
+  }
+  return render(
+    <HotkeysProvider dispatcher={dispatcher}>
+      <Owner />
+    </HotkeysProvider>,
+  )
+}
+
+async function removePortalAndFlush(portal: HTMLDivElement): Promise<void> {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        resolve()
+      })
+      observer.observe(document.body, { childList: true })
+      portal.remove()
+    })
+  })
+}
+
 it('keeps watching the document while a ref points into a detached portal', async () => {
   using dispatcher = createBrowserDispatcher({ keymap: [{ keys: 'F8', command: 'go' }] })
   const portal = document.body.appendChild(document.createElement('div'))
@@ -642,30 +672,11 @@ it('keeps watching the document while a ref points into a detached portal', asyn
       </>
     )
   }
-  function Owner() {
-    const target = useRef<HTMLButtonElement>(null)
-    useFocusNode({ target, commands: { go: command } })
-    return <Targets target={target} />
-  }
-
-  const view = render(
-    <HotkeysProvider dispatcher={dispatcher}>
-      <Owner />
-    </HotkeysProvider>,
-  )
+  const view = renderFocusOwner(dispatcher, command, Targets)
   try {
     const before = portal.querySelector('button')!
     expect(dispatcher.nodeForElement(before)).not.toBeNull()
-    await act(async () => {
-      await new Promise<void>((resolve) => {
-        const observer = new MutationObserver(() => {
-          observer.disconnect()
-          resolve()
-        })
-        observer.observe(document.body, { childList: true })
-        portal.remove()
-      })
-    })
+    await removePortalAndFlush(portal)
     fireEvent.click(view.getByRole('button', { name: 'Move to document' }))
     const after = view.getByRole('button', { name: 'Document target' })
     await waitFor(() => expect(dispatcher.nodeForElement(after)).not.toBeNull())
@@ -695,30 +706,11 @@ it('registers a replacement in a detached portal before any key event', async ()
       </>
     )
   }
-  function Owner() {
-    const target = useRef<HTMLButtonElement>(null)
-    useFocusNode({ target, commands: { go: command } })
-    return <Targets target={target} />
-  }
-
-  const view = render(
-    <HotkeysProvider dispatcher={dispatcher}>
-      <Owner />
-    </HotkeysProvider>,
-  )
+  const view = renderFocusOwner(dispatcher, command, Targets)
   try {
     const before = portal.querySelector('button')!
     expect(dispatcher.nodeForElement(before)).not.toBeNull()
-    await act(async () => {
-      await new Promise<void>((resolve) => {
-        const observer = new MutationObserver(() => {
-          observer.disconnect()
-          resolve()
-        })
-        observer.observe(document.body, { childList: true })
-        portal.remove()
-      })
-    })
+    await removePortalAndFlush(portal)
     const toggle = view.getByRole('button', { name: 'Toggle target' })
     fireEvent.click(toggle)
     await waitFor(() => expect(dispatcher.nodeForElement(before)).toBeNull())

@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { getHotkeyRegistry } from '../../src/index.js'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectRegistrationIdPreserved } from './_hotkey-test-helpers'
 import { useHotkeys } from '../../src/react/useHotkeys'
 import type { UseHotkeyDefinition } from '../../src/react/useHotkeys'
 
@@ -238,24 +239,9 @@ describe('useHotkeys', () => {
     })
 
     it('should preserve registration id when toggling enabled', () => {
-      const callback = vi.fn()
-      const manager = getHotkeyRegistry()
-
-      const { rerender } = renderHook(
-        ({ enabled }: { enabled: boolean }) =>
-          useHotkeys([{ sequence: ['G', 'G'], callback, options: { enabled } }]),
-        { initialProps: { enabled: true } },
+      expectRegistrationIdPreserved((cb, enabled) =>
+        useHotkeys([{ sequence: ['G', 'G'], callback: cb, options: { enabled } }]),
       )
-
-      const idBefore = Array.from(manager.registrations.state.keys())[0]
-      expect(manager.registrations.state.size).toBe(1)
-
-      rerender({ enabled: false })
-      expect(manager.registrations.state.size).toBe(1)
-      expect(Array.from(manager.registrations.state.keys())[0]).toBe(idBefore)
-
-      rerender({ enabled: true })
-      expect(Array.from(manager.registrations.state.keys())[0]).toBe(idBefore)
     })
   })
 })

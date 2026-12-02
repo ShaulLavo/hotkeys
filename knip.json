@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["scripts/fixtures/batch-consumer.ts", "scripts/fixtures/browser-consumer.tsx"],
+  "workspaces": {
+    "packages/hotkeys": {
+      "entry": [
+        "src/index.ts",
+        "src/react/index.ts",
+        "src/terminal/index.ts",
+        "src/adapter/index.ts",
+        "bench/*.ts"
+      ]
+    }
+  }
+}

@@ -24,6 +24,32 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+function createReentryDispatcher(
+  keymap: ReadonlyArray<{ readonly keys: string; readonly command: string }>,
+  callback: 'acceptsTextInput' | 'swallow',
+  startNested: (source: Source) => void,
+  swallowed: Source[],
+  replayed: Array<{ input: KeyInput; source: Source }>,
+) {
+  return createDispatcher<Source>({
+    platform: 'linux',
+    keymap,
+    acceptsTextInput: (source) => {
+      if (callback === 'acceptsTextInput') startNested(source)
+      return false
+    },
+    effects: {
+      preventDefault: () => {},
+      stopPropagation: () => {},
+      swallow: (source) => {
+        swallowed.push(source)
+        if (callback === 'swallow') startNested(source)
+      },
+    },
+    replay: (input, source) => replayed.push({ input, source }),
+  })
+}
+
 function stroke(key: string): Stroke {
   return {
     input: createKeyInput({ key, code: `Key${key.toUpperCase()}` }),
@@ -215,26 +241,16 @@ test.each(['acceptsTextInput', 'swallow'] as const)(
       reentered = true
       expect(send(nested)).toBe(true)
     }
-    dispatcher = createDispatcher<Source>({
-      platform: 'linux',
-      keymap: [
+    dispatcher = createReentryDispatcher(
+      [
         { keys: 'G H', command: 'outer' },
         { keys: 'X Y', command: 'nested' },
       ],
-      acceptsTextInput: (source) => {
-        if (callback === 'acceptsTextInput') startNested(source)
-        return false
-      },
-      effects: {
-        preventDefault: () => {},
-        stopPropagation: () => {},
-        swallow: (source) => {
-          swallowed.push(source)
-          if (callback === 'swallow') startNested(source)
-        },
-      },
-      replay: (input, source) => replayed.push({ input, source }),
-    })
+      callback,
+      startNested,
+      swallowed,
+      replayed,
+    )
     dispatcher.createNode({ commands: { outer: command, nested: command } }).focus()
 
     expect(send(current)).toBe(callback === 'swallow')
@@ -272,27 +288,17 @@ test.each(['acceptsTextInput', 'swallow'] as const)(
       reentered = true
       expect(send(nested)).toBe(true)
     }
-    dispatcher = createDispatcher<Source>({
-      platform: 'linux',
-      keymap: [
+    dispatcher = createReentryDispatcher(
+      [
         { keys: 'A B C', command: 'outer' },
         { keys: 'B D E', command: 'resumed' },
         { keys: 'X Y', command: 'nested' },
       ],
-      acceptsTextInput: (source) => {
-        if (callback === 'acceptsTextInput') startNested(source)
-        return false
-      },
-      effects: {
-        preventDefault: () => {},
-        stopPropagation: () => {},
-        swallow: (source) => {
-          swallowed.push(source)
-          if (callback === 'swallow') startNested(source)
-        },
-      },
-      replay: (input, source) => replayed.push({ input, source }),
-    })
+      callback,
+      startNested,
+      swallowed,
+      replayed,
+    )
     dispatcher
       .createNode({ commands: { outer: command, resumed: command, nested: command } })
       .focus()

@@ -1,4 +1,5 @@
 import { detectPlatform } from './platform.js'
+import { keysEqual } from './_keyboard-event.js'
 import { findStrokeCandidate, logicalKeySlot, modifierMask } from './_stroke-candidates.js'
 import { parseHotkey } from './parse.js'
 import type { KeyboardEventMatch } from './match.js'
@@ -31,4 +32,11 @@ export function matchKeyInput(
     source: matched.source,
     identity: { key: input.key, code: input.code },
   }
+}
+
+/** Compares two already-parsed hotkey strokes for structural identity. */
+export function areParsedHotkeysEqual(a: ParsedHotkey, b: ParsedHotkey): boolean {
+  if (a.ctrl !== b.ctrl || a.alt !== b.alt || a.shift !== b.shift || a.meta !== b.meta) return false
+  if (a.code !== undefined || b.code !== undefined) return a.code === b.code
+  return keysEqual(a.key, b.key)
 }

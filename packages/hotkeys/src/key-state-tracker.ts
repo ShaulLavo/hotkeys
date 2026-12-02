@@ -273,7 +273,7 @@ export function getKeyStateTracker(): KeyStateTracker {
   return KeyStateTracker.getInstance()
 }
 
-export function isHeld(state: KeyStateTrackerState, key: string): boolean {
+function isHeld(state: KeyStateTrackerState, key: string): boolean {
   const code = /^\[([A-Za-z][A-Za-z0-9]*)\]$/.exec(key)?.[1]
   return code === undefined
     ? state.heldKeys.includes(normalizeKeyName(key))

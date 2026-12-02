@@ -149,13 +149,7 @@ export type PunctuationKey =
 export type NamedKey = (typeof SHARED_NAMED_KEYS)[number] | (typeof LOGICAL_ONLY_NAMED_KEYS)[number]
 
 /** Supported logical key names other than printable punctuation. */
-export type NonPunctuationKey =
-  | LetterKey
-  | NumberKey
-  | EditingKey
-  | NavigationKey
-  | FunctionKey
-  | NamedKey
+type NonPunctuationKey = LetterKey | NumberKey | EditingKey | NavigationKey | FunctionKey | NamedKey
 
 /**
  * Supported physical KeyboardEvent.code names, independent of keyboard layout.
