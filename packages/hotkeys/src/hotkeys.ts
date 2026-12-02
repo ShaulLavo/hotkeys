@@ -202,12 +202,8 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     for (const entry of entries.values()) views.set(entry.id, view(entry))
     registrationsStore.setState(() => views)
   }
-  function fire(entry: Registration, event: KeyboardEvent, input?: KeyInput | null) {
+  function fire(entry: Registration, event: KeyboardEvent) {
     const { hotkey: shortcut, parsed: strokes } = entry
-    if (entry.options.eventType !== 'keyup') {
-      const fired = input ?? keyInputFromKeyboardEvent(event, entry.options.platform ?? platform)
-      firedKeys.set(entry, { key: fired.key, code: fired.code })
-    }
     return entry.callback(event, { shortcut, strokes, stroke: strokes.at(-1)! })
   }
   function accepts(entry: Registration, event: KeyboardEvent): boolean {
@@ -230,9 +226,11 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     }
     if (!inKeymap(entry.options) || !accepts(entry, event)) return false
     if (entry.options.requireReset && firedKeys.has(entry)) return true
+    const fired = input ?? keyInputFromKeyboardEvent(event, entry.options.platform ?? platform)
+    firedKeys.set(entry, { key: fired.key, code: fired.code })
     dispatchDepth += 1
     try {
-      return fire(entry, event, input) !== false
+      return fire(entry, event) !== false
     } finally {
       dispatchDepth -= 1
     }
@@ -270,7 +268,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     const input = { ...rawInput, type: 'keydown' as const }
     if (!matchesKeyInput(input, entry.parsed[0]!, resolvedPlatform) || !accepts(entry, event))
       return false
-    if (fire(entry, event, rawInput) === false) return false
+    if (fire(entry, event) === false) return false
     if (entry.options.preventDefault !== false) event.preventDefault()
     if (entry.options.stopPropagation !== false) event.stopPropagation()
     return true
@@ -436,7 +434,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   }
   function trigger(id: string): boolean {
     const entry = entries.get(id)
-    if (!entry) return false
+    if (!entry || entry.options.enabled === false) return false
     const last = entry.parsed.at(-1)!
     // A synthesized event carries the code, never a guessed character.
     fire(
