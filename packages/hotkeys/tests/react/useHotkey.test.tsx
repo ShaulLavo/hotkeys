@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import { getHotkeyRegistry } from '../../src/index.js'
+import {
+  expectEnabledToggleSync,
+  expectLatestClosureState,
+  expectRegistrationIdPreserved,
+} from './_hotkey-test-helpers'
 import { useHotkey } from '../../src/react/useHotkey'
-import { useState, useRef } from 'react'
+import { useRef } from 'react'
 
 describe('useHotkey', () => {
   // Dispose the document registry between tests.
@@ -77,137 +82,17 @@ describe('useHotkey', () => {
 
   describe('stale closure prevention', () => {
     it('should have access to latest state values in callback', () => {
-      // This tests that the callback is synced on every render to avoid stale closures
-      const capturedValues: Array<number> = []
-
-      const { result, rerender } = renderHook(() => {
-        const [count, setCount] = useState(0)
-
-        useHotkey(
-          'Mod+S',
-          () => {
-            capturedValues.push(count)
-          },
-          { platform: 'mac' },
-        )
-
-        return { count, setCount }
-      })
-
-      // Trigger hotkey - should capture count = 0
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 's',
-          metaKey: true,
-          bubbles: true,
-        }),
-      )
-      expect(capturedValues).toEqual([0])
-
-      // Update state
-      act(() => {
-        result.current.setCount(5)
-      })
-
-      // Rerender to sync the callback
-      rerender()
-
-      // Trigger hotkey again - should capture count = 5 (not stale 0)
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 's',
-          metaKey: true,
-          bubbles: true,
-        }),
-      )
-      expect(capturedValues).toEqual([0, 5])
-
-      // Update state again
-      act(() => {
-        result.current.setCount(10)
-      })
-
-      rerender()
-
-      // Trigger again - should capture count = 10
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 's',
-          metaKey: true,
-          bubbles: true,
-        }),
-      )
-      expect(capturedValues).toEqual([0, 5, 10])
+      expectLatestClosureState((onFire) => useHotkey('Mod+S', onFire, { platform: 'mac' }))
     })
 
     it('should sync enabled option on every render', () => {
-      const callback = vi.fn()
-
-      const { rerender } = renderHook(
-        ({ enabled }: { enabled: boolean }) =>
-          useHotkey('Mod+S', callback, { platform: 'mac', enabled }),
-        { initialProps: { enabled: true } },
-      )
-
-      // Should fire when enabled
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 's',
-          metaKey: true,
-          bubbles: true,
-        }),
-      )
-      expect(callback).toHaveBeenCalledTimes(1)
-
-      // Disable the hotkey
-      rerender({ enabled: false })
-
-      // Should not fire when disabled
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 's',
-          metaKey: true,
-          bubbles: true,
-        }),
-      )
-      expect(callback).toHaveBeenCalledTimes(1) // unchanged
-
-      // Re-enable
-      rerender({ enabled: true })
-
-      // Should fire again
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 's',
-          metaKey: true,
-          bubbles: true,
-        }),
-      )
-      expect(callback).toHaveBeenCalledTimes(2)
+      expectEnabledToggleSync((cb, enabled) => useHotkey('Mod+S', cb, { platform: 'mac', enabled }))
     })
 
     it('should preserve registration id when toggling enabled', () => {
-      const callback = vi.fn()
-      const manager = getHotkeyRegistry()
-
-      const { rerender } = renderHook(
-        ({ enabled }: { enabled: boolean }) =>
-          useHotkey('Mod+S', callback, { platform: 'mac', enabled }),
-        { initialProps: { enabled: true } },
+      expectRegistrationIdPreserved((cb, enabled) =>
+        useHotkey('Mod+S', cb, { platform: 'mac', enabled }),
       )
-
-      const idBefore = Array.from(manager.registrations.state.keys())[0]
-      expect(manager.registrations.state.size).toBe(1)
-      expect(idBefore).toBeDefined()
-
-      rerender({ enabled: false })
-      expect(manager.registrations.state.size).toBe(1)
-      expect(Array.from(manager.registrations.state.keys())[0]).toBe(idBefore)
-      expect(manager.registrations.state.get(idBefore!)?.options.enabled).toBe(false)
-
-      rerender({ enabled: true })
-      expect(Array.from(manager.registrations.state.keys())[0]).toBe(idBefore)
-      expect(manager.registrations.state.get(idBefore!)?.options.enabled).not.toBe(false)
     })
   })
 

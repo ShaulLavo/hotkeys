@@ -181,12 +181,6 @@ export class HotkeySequenceRecorder {
 
     this.#clearIdleTimer()
     this.#events = []
-    this.#store.setState(() => ({
-      isRecording: true,
-      steps: [],
-      recordedSequence: null,
-    }))
-
     this.#stopSession = startRecordingSession(
       this,
       () => this.#options,
@@ -195,6 +189,12 @@ export class HotkeySequenceRecorder {
       () => this.#handleClearKey(),
       (event, platform) => this.#handleChordKey(event, platform),
     )
+
+    this.#store.setState(() => ({
+      isRecording: true,
+      steps: [],
+      recordedSequence: null,
+    }))
   }
 
   #handleClearKey(): void {

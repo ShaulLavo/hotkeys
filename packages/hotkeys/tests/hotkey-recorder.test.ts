@@ -1,18 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HotkeyRecorder } from '../src/hotkey-recorder'
+import { createKeyboardEvent, expectStartGuardsBeforeNotify } from './_recorder-test-helpers'
 
-// Explicit US-layout fixtures; production recording must never infer a code from a key.
-const fixtureCodes: Record<string, string> = {
-  a: 'KeyA',
-  b: 'KeyB',
-  g: 'KeyG',
-  s: 'KeyS',
-  x: 'KeyX',
-  z: 'KeyZ',
-  Enter: 'Enter',
-  Escape: 'Escape',
-  Backspace: 'Backspace',
-}
 const instances: Array<HotkeyRecorder> = []
 
 /** Tracks recorder instances so active listeners and timers cannot leak between cases. */
@@ -20,28 +9,6 @@ function createRecorder(options: ConstructorParameters<typeof HotkeyRecorder>[0]
   const recorder = new HotkeyRecorder({ platform: 'mac', ...options })
   instances.push(recorder)
   return recorder
-}
-
-/** Builds a keyboard event with independently specified logical and physical fixture values. */
-function createKeyboardEvent(
-  type: 'keydown' | 'keyup',
-  key: string,
-  options: {
-    ctrlKey?: boolean
-    shiftKey?: boolean
-    altKey?: boolean
-    metaKey?: boolean
-  } = {},
-): KeyboardEvent {
-  return new KeyboardEvent(type, {
-    key,
-    code: fixtureCodes[key],
-    ctrlKey: options.ctrlKey ?? false,
-    shiftKey: options.shiftKey ?? false,
-    altKey: options.altKey ?? false,
-    metaKey: options.metaKey ?? false,
-    bubbles: true,
-  })
 }
 
 describe.each(['key', 'code', undefined] as const)('HotkeyRecorder (recordBy: %s)', (recordBy) => {
@@ -174,5 +141,14 @@ describe.each(['key', 'code', undefined] as const)('HotkeyRecorder (recordBy: %s
       recorder.dispose()
       document.body.removeChild(div)
     })
+  })
+
+  it('activates recording suppression and session ownership before notifying subscribers', () => {
+    expectStartGuardsBeforeNotify(
+      (onRecord) => createRecorder({ recordBy, onRecord }),
+      (_recorder, onRecord) => {
+        expect(onRecord).not.toHaveBeenCalled()
+      },
+    )
   })
 })

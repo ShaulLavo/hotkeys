@@ -1,7 +1,7 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { HotkeySequenceRecorder } from '@shaulavo/hotkeys'
 import { useRegistryOptions } from './_registry-context.js'
-import { useRecorderLifecycle } from './_use-recorder.js'
+import { useRecorderControls } from './_use-recorder.js'
 import type { Hotkey, HotkeySequenceRecorderOptions } from '@shaulavo/hotkeys'
 
 export interface ReactHotkeySequenceRecorder {
@@ -32,13 +32,13 @@ export function useHotkeySequenceRecorder(
     ...options,
   }
 
+  const [recorder] = useState(() => new HotkeySequenceRecorder(mergedOptions))
   const {
-    recorder,
     state: { isRecording, steps, recordedSequence },
     startRecording,
     stopRecording,
     cancelRecording,
-  } = useRecorderLifecycle((opts) => new HotkeySequenceRecorder(opts), mergedOptions)
+  } = useRecorderControls(recorder, mergedOptions)
 
   const commitRecording = useCallback(() => recorder.commit(), [recorder])
 

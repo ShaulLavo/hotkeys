@@ -124,11 +124,6 @@ export class HotkeyRecorder {
       return
     }
 
-    this.#store.setState(() => ({
-      isRecording: true,
-      recordedHotkey: null,
-    }))
-
     this.#stopSession = startRecordingSession(
       this,
       () => this.#options,
@@ -144,6 +139,11 @@ export class HotkeyRecorder {
         this.#completeRecord(event, finalHotkey, platform)
       },
     )
+
+    this.#store.setState(() => ({
+      isRecording: true,
+      recordedHotkey: null,
+    }))
   }
 
   #completeRecord(

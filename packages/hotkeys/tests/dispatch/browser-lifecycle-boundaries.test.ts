@@ -22,32 +22,38 @@ function key(target: Element) {
   return event
 }
 
+function createToggleHierarchy() {
+  const calls: string[] = []
+  const d = createBrowserDispatcher({
+    platform: 'linux',
+    keymap: [{ keys: 'Control+B', command: 'toggle' }],
+  })
+  dispatcher = d
+  const parent = d.createNode({ commands: { toggle: () => void calls.push('parent') } })
+  const child = d.createNode({
+    parent,
+    commands: { toggle: () => void calls.push('child') },
+  })
+  const other = d.createNode({ commands: { toggle: () => void calls.push('other') } })
+  return { d, calls, parent, child, other }
+}
+
 test.each(['parent-first', 'child-first'] as const)(
   'core removal restores a same-element live parent after %s attachment',
   (order) => {
     const input = document.createElement('textarea')
     const elsewhere = document.createElement('textarea')
     document.body.append(input, elsewhere)
-    const calls: string[] = []
-    dispatcher = createBrowserDispatcher({
-      platform: 'linux',
-      keymap: [{ keys: 'Control+B', command: 'toggle' }],
-    })
-    const parent = dispatcher.createNode({ commands: { toggle: () => void calls.push('parent') } })
-    const child = dispatcher.createNode({
-      parent,
-      commands: { toggle: () => void calls.push('child') },
-    })
-    const other = dispatcher.createNode({ commands: { toggle: () => void calls.push('other') } })
+    const { d, calls, parent, child, other } = createToggleHierarchy()
     for (const node of order === 'parent-first' ? [parent, child] : [child, parent])
-      dispatcher.attachElement(node, input)
-    dispatcher.attachElement(other, elsewhere)
+      d.attachElement(node, input)
+    d.attachElement(other, elsewhere)
     key(elsewhere)
     child.remove()
     expect(key(input).defaultPrevented).toBe(true)
-    expect(dispatcher.focused()).toBe(parent)
-    expect(dispatcher.nodeForElement(input)).toBe(parent)
-    expect(dispatcher.dispatchCommandFrom(dispatcher.nodeForElement(input)!, 'toggle')).toBe(true)
+    expect(d.focused()).toBe(parent)
+    expect(d.nodeForElement(input)).toBe(parent)
+    expect(d.dispatchCommandFrom(d.nodeForElement(input)!, 'toggle')).toBe(true)
     expect(calls).toEqual(['other', 'parent', 'parent'])
   },
 )
@@ -58,26 +64,16 @@ test('core removal restores a live DOM ancestor for keys and command origins', (
   const elsewhere = document.createElement('textarea')
   shell.append(input)
   document.body.append(shell, elsewhere)
-  const calls: string[] = []
-  dispatcher = createBrowserDispatcher({
-    platform: 'linux',
-    keymap: [{ keys: 'Control+B', command: 'toggle' }],
-  })
-  const parent = dispatcher.createNode({ commands: { toggle: () => void calls.push('parent') } })
-  const child = dispatcher.createNode({
-    parent,
-    commands: { toggle: () => void calls.push('child') },
-  })
-  const other = dispatcher.createNode({ commands: { toggle: () => void calls.push('other') } })
-  dispatcher.attachElement(parent, shell)
-  dispatcher.attachElement(child, input)
-  dispatcher.attachElement(other, elsewhere)
+  const { d, calls, parent, child, other } = createToggleHierarchy()
+  d.attachElement(parent, shell)
+  d.attachElement(child, input)
+  d.attachElement(other, elsewhere)
   key(elsewhere)
   child.remove()
   expect(key(input).defaultPrevented).toBe(true)
-  expect(dispatcher.focused()).toBe(parent)
-  expect(dispatcher.nodeForElement(input)).toBe(parent)
-  expect(dispatcher.dispatchCommandFrom(dispatcher.nodeForElement(input)!, 'toggle')).toBe(true)
+  expect(d.focused()).toBe(parent)
+  expect(d.nodeForElement(input)).toBe(parent)
+  expect(d.dispatchCommandFrom(d.nodeForElement(input)!, 'toggle')).toBe(true)
   expect(calls).toEqual(['other', 'parent', 'parent'])
 })
 

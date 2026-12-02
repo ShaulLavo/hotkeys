@@ -152,19 +152,25 @@ describe.each([
 })
 
 describe('sequence recorder idle options after React commits', () => {
-  it('reschedules a changed idle timeout from the options update', () => {
+  function startIdleSequence(initialProps: HotkeySequenceRecorderOptions, elapsedMs: number) {
     vi.useFakeTimers()
-    const originalRecord = vi.fn()
-    const latestRecord = vi.fn()
-    const { result, rerender } = renderHook<
+    const rendered = renderHook<
       ReturnType<typeof useHotkeySequenceRecorder>,
       HotkeySequenceRecorderOptions
-    >((options) => useHotkeySequenceRecorder(options), {
-      initialProps: { onRecord: originalRecord, idleTimeoutMs: 100 },
-    })
-    act(result.current.startRecording)
+    >((options) => useHotkeySequenceRecorder(options), { initialProps })
+    act(rendered.result.current.startRecording)
     press('g', 'KeyG')
-    act(() => vi.advanceTimersByTime(60))
+    act(() => vi.advanceTimersByTime(elapsedMs))
+    return rendered
+  }
+
+  it('reschedules a changed idle timeout from the options update', () => {
+    const originalRecord = vi.fn()
+    const latestRecord = vi.fn()
+    const { result, rerender } = startIdleSequence(
+      { onRecord: originalRecord, idleTimeoutMs: 100 },
+      60,
+    )
     rerender({ onRecord: latestRecord, idleTimeoutMs: 200 })
     act(() => vi.advanceTimersByTime(40))
     expect(latestRecord).not.toHaveBeenCalled()
@@ -177,17 +183,8 @@ describe('sequence recorder idle options after React commits', () => {
   })
 
   it('cancels an old idle deadline when the timeout prop disappears', () => {
-    vi.useFakeTimers()
     const onRecord = vi.fn()
-    const { result, rerender } = renderHook<
-      ReturnType<typeof useHotkeySequenceRecorder>,
-      HotkeySequenceRecorderOptions
-    >((options) => useHotkeySequenceRecorder(options), {
-      initialProps: { onRecord, idleTimeoutMs: 100 },
-    })
-    act(result.current.startRecording)
-    press('g', 'KeyG')
-    act(() => vi.advanceTimersByTime(40))
+    const { result, rerender } = startIdleSequence({ onRecord, idleTimeoutMs: 100 }, 40)
     rerender({ onRecord })
     act(() => vi.advanceTimersByTime(500))
     expect(onRecord).not.toHaveBeenCalled()
@@ -198,18 +195,9 @@ describe('sequence recorder idle options after React commits', () => {
   })
 
   it('does not postpone the deadline on unrelated rerenders or callback updates', () => {
-    vi.useFakeTimers()
     const originalRecord = vi.fn()
     const latestRecord = vi.fn()
-    const { result, rerender } = renderHook<
-      ReturnType<typeof useHotkeySequenceRecorder>,
-      HotkeySequenceRecorderOptions
-    >((options) => useHotkeySequenceRecorder(options), {
-      initialProps: { onRecord: originalRecord, idleTimeoutMs: 100 },
-    })
-    act(result.current.startRecording)
-    press('g', 'KeyG')
-    act(() => vi.advanceTimersByTime(60))
+    const { rerender } = startIdleSequence({ onRecord: originalRecord, idleTimeoutMs: 100 }, 60)
     rerender({ onRecord: latestRecord, idleTimeoutMs: 100 })
     act(() => vi.advanceTimersByTime(39))
     expect(latestRecord).not.toHaveBeenCalled()

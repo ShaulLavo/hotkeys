@@ -1,17 +1,10 @@
 {
   "format": ["tsx", "typescript", "javascript"],
-  "minLines": 6,
-  "minTokens": 60,
+  "minLines": 10,
+  "minTokens": 100,
+  "mode": "mild",
   "reporters": ["console"],
   "absolute": true,
   "gitignore": true,
-  "ignore": [
-    "**/node_modules/**",
-    "**/dist/**",
-    "**/.turbo/**",
-    "**/coverage/**",
-    "**/release/**",
-    "**/*.test.ts",
-    "**/*.test.tsx"
-  ]
+  "ignore": ["**/node_modules/**", "**/dist/**", "**/.turbo/**", "**/coverage/**", "**/release/**"]
 }

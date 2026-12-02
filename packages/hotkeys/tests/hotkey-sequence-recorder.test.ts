@@ -1,18 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HotkeySequenceRecorder } from '../src/hotkey-sequence-recorder'
+import { createKeyboardEvent, expectStartGuardsBeforeNotify } from './_recorder-test-helpers'
 
-// Explicit US-layout fixtures; production recording must never infer a code from a key.
-const fixtureCodes: Record<string, string> = {
-  a: 'KeyA',
-  b: 'KeyB',
-  g: 'KeyG',
-  s: 'KeyS',
-  x: 'KeyX',
-  z: 'KeyZ',
-  Enter: 'Enter',
-  Escape: 'Escape',
-  Backspace: 'Backspace',
-}
 const instances: Array<HotkeySequenceRecorder> = []
 
 /** Tracks recorder instances so active listeners and timers cannot leak between cases. */
@@ -20,28 +9,6 @@ function createRecorder(options: ConstructorParameters<typeof HotkeySequenceReco
   const recorder = new HotkeySequenceRecorder({ platform: 'mac', ...options })
   instances.push(recorder)
   return recorder
-}
-
-/** Builds a keyboard event with independently specified logical and physical fixture values. */
-function createKeyboardEvent(
-  type: 'keydown' | 'keyup',
-  key: string,
-  options: {
-    ctrlKey?: boolean
-    shiftKey?: boolean
-    altKey?: boolean
-    metaKey?: boolean
-  } = {},
-): KeyboardEvent {
-  return new KeyboardEvent(type, {
-    key,
-    code: fixtureCodes[key],
-    ctrlKey: options.ctrlKey ?? false,
-    shiftKey: options.shiftKey ?? false,
-    altKey: options.altKey ?? false,
-    metaKey: options.metaKey ?? false,
-    bubbles: true,
-  })
 }
 
 describe.each(['key', 'code', undefined] as const)(
@@ -282,6 +249,15 @@ describe.each(['key', 'code', undefined] as const)(
         expect(r.store.state.isRecording).toBe(false)
 
         document.body.removeChild(input)
+      })
+      it('activates recording suppression and session ownership before notifying subscribers', () => {
+        expectStartGuardsBeforeNotify(
+          (onRecord) => createRecorder({ recordBy, onRecord }),
+          (recorder, onRecord) => {
+            expect(onRecord).not.toHaveBeenCalled()
+            expect((recorder as HotkeySequenceRecorder).store.state.steps).toEqual([])
+          },
+        )
       })
     })
   },

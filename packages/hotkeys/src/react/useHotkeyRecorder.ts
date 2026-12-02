@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { HotkeyRecorder } from '@shaulavo/hotkeys'
 import { useRegistryOptions } from './_registry-context.js'
-import { useRecorderLifecycle } from './_use-recorder.js'
+import { useRecorderControls } from './_use-recorder.js'
 import type { Hotkey, HotkeyRecorderOptions } from '@shaulavo/hotkeys'
 
 export interface ReactHotkeyRecorder {
@@ -61,12 +62,13 @@ export function useHotkeyRecorder(options: HotkeyRecorderOptions): ReactHotkeyRe
     ...options,
   }
 
+  const [recorder] = useState(() => new HotkeyRecorder(mergedOptions))
   const {
     state: { isRecording, recordedHotkey },
     startRecording,
     stopRecording,
     cancelRecording,
-  } = useRecorderLifecycle((opts) => new HotkeyRecorder(opts), mergedOptions)
+  } = useRecorderControls(recorder, mergedOptions)
 
   return {
     isRecording,

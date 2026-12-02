@@ -1,27 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { createBrowserDispatcher } from '../../src'
 import type { BrowserDispatcher } from '../../src'
+import { dispatchLetterKey as key, resetReplayDom } from './_replay-helpers'
 
 let dispatcher: BrowserDispatcher | undefined
 afterEach(() => {
-  dispatcher?.dispose()
+  resetReplayDom(dispatcher)
   dispatcher = undefined
-  document.body.replaceChildren()
-  Reflect.deleteProperty(document, 'execCommand')
-  vi.useRealTimers()
 })
-
-function key(target: Element, value: string) {
-  const event = new KeyboardEvent('keydown', {
-    key: value,
-    code: `Key${value.toUpperCase()}`,
-    bubbles: true,
-    cancelable: true,
-    composed: true,
-  })
-  target.dispatchEvent(event)
-  return event
-}
 
 test('an EditContext prefix times out through its cancellable typed-text owner', () => {
   vi.useFakeTimers()
