@@ -62,6 +62,33 @@ it('releases requireReset while a registration is disabled', () => {
   expect(callback).toHaveBeenCalledTimes(2)
 })
 
+it('does not trigger a disabled registration', () => {
+  const registry = getHotkeyRegistry()
+  const callback = vi.fn()
+  const handle = registry.register('[KeyS]', callback, { enabled: false })
+
+  expect(registry.trigger(handle.id)).toBe(false)
+  expect(callback).not.toHaveBeenCalled()
+})
+
+it('triggers without changing the reset state of physical presses', () => {
+  const registry = getHotkeyRegistry()
+  const callback = vi.fn()
+  const handle = registry.register('[KeyS]', callback, { requireReset: true })
+
+  expect(registry.trigger(handle.id)).toBe(true)
+  dispatch(document, 'keydown', 's', 'KeyS')
+  expect(callback).toHaveBeenCalledTimes(2)
+
+  expect(registry.trigger(handle.id)).toBe(true)
+  dispatch(document, 'keydown', 's', 'KeyS')
+  expect(callback).toHaveBeenCalledTimes(3)
+
+  dispatch(document, 'keyup', 's', 'KeyS')
+  dispatch(document, 'keydown', 's', 'KeyS')
+  expect(callback).toHaveBeenCalledTimes(4)
+})
+
 describe.each([HotkeyRecorder, HotkeySequenceRecorder])('%s shadow inputs', (Recorder) => {
   it.each(['key', 'code'] as const)(
     'ignores typing but allows Escape with recordBy %s',

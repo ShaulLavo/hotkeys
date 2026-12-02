@@ -60,7 +60,7 @@ Returned by `registerHotkey` and `registry.register`:
   - `register(keys, callback, options?) => HotkeyRegistration`
   - `registrations: ReadonlyStore<ReadonlyMap<string, HotkeyRegistrationView>>` holding frozen snapshots (`id`, `hotkey`, `strokes`, `options`, `target`), published on structural mutations (`register`, `unregister`, `setOptions`, `replaceOptions`, `dispose`).
   - `rootNode: FocusNode<KeyboardEvent>` attached to `document.documentElement` for hosting child focus scopes.
-  - `trigger(id: string): boolean` runs a registration's callback programmatically with a synthesized `KeyboardEvent` and full `HotkeyCallbackContext`.
+  - `trigger(id: string): boolean` runs an enabled registration's callback with a synthesized `KeyboardEvent` and full `HotkeyCallbackContext`. It returns `false` for a missing or disabled registration and leaves held keys unchanged.
   - `dispatcher: BrowserDispatcher` exposes the registry's underlying dispatcher.
   - `dispose()` and `[Symbol.dispose]()` detach listeners, clear registrations, and remove the registry from the document cache if it was the shared instance.
 
