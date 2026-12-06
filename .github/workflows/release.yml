@@ -55,7 +55,7 @@ jobs:
         run: bun run verify
 
       - if: steps.version.outputs.publish == 'true'
-        run: bunx --no-install playwright install --with-deps --only-shell chromium
+        run: bun x --no-install playwright install --with-deps --only-shell chromium
 
       - if: steps.version.outputs.publish == 'true'
         run: bun run test:browser

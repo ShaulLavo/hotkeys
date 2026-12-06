@@ -36,7 +36,7 @@ jobs:
         env:
           STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
         run: bun run check
-      - run: bunx --no-install playwright install --with-deps --only-shell chromium
+      - run: bun x --no-install playwright install --with-deps --only-shell chromium
       - name: Browser consumer smoke
         env:
           STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
@@ -47,9 +47,9 @@ jobs:
           STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
         run: |
           mkdir -p "$RUNNER_TEMP/code-quality"
-          bunx --no-install standards codequality --out-dir "$RUNNER_TEMP/code-quality" || true
+          bun x --no-install standards codequality --report-dir "$RUNNER_TEMP/code-quality" || true
       - name: Upload code quality report
-        if: always() && hashFiles(format('{0}/code-quality/**', runner.temp)) != ''
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: code-quality
@@ -60,12 +60,10 @@ jobs:
         env:
           STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
           JOB_STATUS: ${{ job.status }}
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          if [ -d "$STANDARDS_REPORT_DIR" ]; then
-            if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
-              bunx --no-install standards report --status "$JOB_STATUS" --comment
-            else
-              bunx --no-install standards report --status "$JOB_STATUS"
-            fi
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
+            bun x --no-install standards report --status "$JOB_STATUS" --comment
+          else
+            bun x --no-install standards report --status "$JOB_STATUS"
           fi

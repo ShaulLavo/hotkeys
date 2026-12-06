@@ -62,9 +62,8 @@ function planRegistrations(
 }
 
 function disposeIfActive(handle: Owned['handle']): { error: unknown } | undefined {
-  if (!handle.isActive) return undefined
   try {
-    handle.dispose()
+    if (handle.isActive) handle.dispose()
     return undefined
   } catch (error) {
     return { error }

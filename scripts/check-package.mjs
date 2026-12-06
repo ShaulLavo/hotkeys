@@ -149,7 +149,7 @@ try {
   )
   const bun = process.argv.includes('--bun')
   if (!bun) {
-    execFileSync('bunx', ['--no-install', 'standards', 'publint', tarball], {
+    execFileSync('bun', ['x', '--no-install', 'standards', 'publint', tarball], {
       cwd: root,
       stdio: 'inherit',
     })
@@ -157,7 +157,7 @@ try {
   execFileSync(
     bun ? 'bun' : 'npm',
     bun
-      ? ['install', '--ignore-scripts']
+      ? ['install', '--ignore-scripts', '--linker', 'hoisted']
       : ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=false'],
     { cwd: temporary, stdio: 'inherit' },
   )
