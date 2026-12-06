@@ -1,8 +1,7 @@
 import { useCallback, useMemo } from 'react'
-import { getHotkeyRegistry } from '@shaulavo/hotkeys'
+import { getHotkeyRegistry, type HotkeyRegistrationView } from '@shaulavo/hotkeys'
 import { useRegistryOptions } from './_registry-context.js'
 import { useBrowserStore } from './_use-browser-store.js'
-import type { HotkeyRegistrationView } from '@shaulavo/hotkeys'
 
 const EMPTY_REGISTRATIONS: ReadonlyMap<string, HotkeyRegistrationView> = new Map()
 
@@ -24,6 +23,18 @@ export interface HotkeyRegistrationsResult {
  * }
  * ```
  */
+function partitionRegistrations(
+  registrations: ReadonlyMap<string, HotkeyRegistrationView>,
+): HotkeyRegistrationsResult {
+  const hotkeys: Array<HotkeyRegistrationView> = []
+  const sequences: Array<HotkeyRegistrationView> = []
+  for (const view of registrations.values()) {
+    if (view.strokes.length === 1) hotkeys.push(view)
+    else if (view.strokes.length > 1) sequences.push(view)
+  }
+  return { hotkeys, sequences }
+}
+
 export function useHotkeyRegistrations(): HotkeyRegistrationsResult {
   const { registry } = useRegistryOptions()
   const getRegistrationsStore = useCallback(
@@ -36,13 +47,5 @@ export function useHotkeyRegistrations(): HotkeyRegistrationsResult {
     (state) => state,
   )
 
-  return useMemo(() => {
-    const hotkeys: Array<HotkeyRegistrationView> = []
-    const sequences: Array<HotkeyRegistrationView> = []
-    for (const view of registrations.values()) {
-      if (view.strokes.length === 1) hotkeys.push(view)
-      else if (view.strokes.length > 1) sequences.push(view)
-    }
-    return { hotkeys, sequences }
-  }, [registrations])
+  return useMemo(() => partitionRegistrations(registrations), [registrations])
 }

@@ -1,6 +1,6 @@
 import { isModifierKey } from '../parse.js'
 import { isPrintableKey } from '../_keyboard-event.js'
-import { buildKeymapTrie, trieStep } from './trie.js'
+import { buildKeymapTrie, trieStep, type KeymapEdge, type KeymapNode } from './trie.js'
 
 export const registryRuntimeControl = Symbol('registryRuntimeControl')
 
@@ -9,7 +9,6 @@ type RegistryRuntimeControl<Payload> = {
   readonly clearPending: (outcome?: ChordOutcome) => void
 }
 import type { KeyInput } from '../key-input.js'
-import type { KeymapEdge, KeymapNode } from './trie.js'
 import type {
   ChordOutcome,
   KeymapBinding,
@@ -580,12 +579,11 @@ export function createChordRuntime<Payload, Context, Source>(
     const owned =
       result.kind === 'claimed' || result.kind === 'handled' || result.kind === 'cancelled'
     if (fromChord && owned) effects.swallow(source)
-    if (ended) {
-      if (result.kind === 'claimed') reportOperation(ended, 'completed', result.binding)
-      else {
-        if (!owned) replayKeys(ended.buffer)
-        reportOperation(ended, result.kind === 'cancelled' ? result.outcome : 'unavailable', null)
-      }
+    if (ended && result.kind === 'claimed') {
+      reportOperation(ended, 'completed', result.binding)
+    } else if (ended) {
+      if (!owned) replayKeys(ended.buffer)
+      reportOperation(ended, result.kind === 'cancelled' ? result.outcome : 'unavailable', null)
     }
     if (!owned) return null
     return fromChord ? 'chord' : 'binding'

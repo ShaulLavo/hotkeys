@@ -1,6 +1,6 @@
 # Development
 
-This repository uses Bun workspaces (`bun@1.4.4`), Node `>=24`, Turborepo, Vitest, Oxlint, Oxfmt, Unknot, and Playwright.
+This repository uses Bun workspaces (`bun@1.4.4`), Node `>=24`, Turborepo, Vitest, `@shaulavo/standards`, and Playwright.
 
 ## Workspace commands
 
@@ -11,14 +11,14 @@ Run these scripts from the repository root:
 | `bun run build`        | Builds `@shaulavo/hotkeys` (`packages/hotkeys/scripts/build.ts` + `tsc -p tsconfig.build.json`).                                                                                                         |
 | `bun run typecheck`    | Typechecks packages and runs `bun run docs:check`.                                                                                                                                                       |
 | `bun run docs:check`   | Runs `bun scripts/check-samples.mjs`, typechecking every `ts` and `tsx` block in `README.md`, `packages/hotkeys/README.md`, `docs/overview.md`, and `docs/getting-started.md` against the built package. |
-| `bun run lint`         | Runs `bun scripts/check-source-language.ts`, `oxlint .`, and `unknot packages/hotkeys/src`.                                                                                                              |
-| `bun run format`       | Formats files in place with `oxfmt --write .`.                                                                                                                                                           |
-| `bun run format:check` | Checks formatting with `oxfmt --check .`.                                                                                                                                                                |
+| `bun run lint`         | Runs `standards source`, `standards suppressions`, `standards oxlint`, and `standards structure packages/hotkeys/src`.                                                                                   |
+| `bun run format`       | Formats files in place with `standards oxfmt --write`.                                                                                                                                                   |
+| `bun run format:check` | Checks formatting with `standards oxfmt --check`.                                                                                                                                                        |
 | `bun run test`         | Runs Vitest across workspaces.                                                                                                                                                                           |
 | `bun run pack`         | Runs `node scripts/pack.mjs` to create the release tarball, `release/manifest.json`, and `release/SHA256SUMS`.                                                                                           |
-| `bun run test:package` | Runs `node scripts/check-package.mjs` and `node scripts/check-package.mjs --bun` against the packed tarball.                                                                                             |
+| `bun run test:package` | Runs `standards publint` on the packed tarball and `node scripts/check-package.mjs` in npm and Bun consumers.                                                                                            |
 | `bun run test:browser` | Runs `node scripts/check-packed-browser.mts` in Chromium against the packed tarball and `react@19.2.0`.                                                                                                  |
-| `bun run verify`       | Runs `build`, `typecheck`, `lint`, `format:check`, `test`, `pack`, and `test:package` in order.                                                                                                          |
+| `bun run check`        | Alias for `bun run verify` (`build`, `typecheck`, `lint`, `unused:check`, `dupes`, `format:check`, `actionlint`, `doctor`, `test`, `pack`, and `test:package`).                                          |
 
 Run `bun run verify` and `bun run test:browser` before opening or merging a release-ready pull request.
 
@@ -36,7 +36,7 @@ See [Performance](../packages/hotkeys/docs/performance.md) for what each script 
 
 ## Script language
 
-Handwritten code in this repository uses TypeScript, enforced by `scripts/check-source-language.ts`. Three existing Node runners remain in an allowlist until converted to TypeScript:
+Handwritten code in this repository uses TypeScript, enforced by `standards source`. Three existing Node runners remain in an allowlist until converted to TypeScript:
 
 - `scripts/check-package.mjs`: installed-consumer verification runner (npm and Bun).
 - `scripts/check-samples.mjs`: documentation-sample typecheck runner.

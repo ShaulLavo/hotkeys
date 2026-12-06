@@ -2,8 +2,7 @@ import { detectPlatform } from './platform.js'
 import { parseRegisterableHotkey } from './parse.js'
 import { areParsedHotkeysEqual } from './_match.js'
 import { matchesKeyboardEvent } from './match.js'
-import { getHotkeyRegistry } from './hotkeys.js'
-import type { HotkeyRegistrationView, HotkeyRegistry } from './hotkeys.js'
+import { getHotkeyRegistry, type HotkeyRegistrationView, type HotkeyRegistry } from './hotkeys.js'
 import type { ParsedHotkey, RegisterableHotkey } from './hotkey.types.js'
 
 export type HotkeyConflict = {

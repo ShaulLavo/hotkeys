@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { bindingsForInput } from '../../src/dispatch/keymap.js'
-import { compileKeymap, createDispatcher, createKeyInput, parseKeyContext } from '../../src'
+import {
+  compileKeymap,
+  createDispatcher,
+  createKeyInput,
+  parseKeyContext,
+  type BindingSource,
+  type CompiledBinding,
+  type CompiledKeymap,
+  type KeymapEntry,
+} from '../../src'
 import { resolveKeymapNode, trieStep } from '../../src/adapter/index.js'
-import type { BindingSource, CompiledBinding, CompiledKeymap, KeymapEntry } from '../../src'
 
 const context = ['Workspace', 'Editor'].map(parseKeyContext)
 const keys = ['K', 'C'].map((key) => createKeyInput({ key, code: `Key${key}` }))

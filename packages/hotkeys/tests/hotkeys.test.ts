@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { createHotkeyRegistry } from '../src'
-import type { HotkeyRegistry } from '../src'
+import { createHotkeyRegistry, type HotkeyRegistry } from '../src'
 
 let registry: HotkeyRegistry
 afterEach(() => {

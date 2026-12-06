@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
-import { createBrowserDispatcher } from '../../src'
-import type { BrowserDispatcher, BrowserKeyObserver } from '../../src'
+import { createBrowserDispatcher, type BrowserDispatcher, type BrowserKeyObserver } from '../../src'
 
 let dispatcher: BrowserDispatcher | undefined
 afterEach(() => {

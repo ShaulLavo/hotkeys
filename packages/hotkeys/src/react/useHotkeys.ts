@@ -1,18 +1,19 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { getHotkeyRegistry, normalizeHotkey } from '@shaulavo/hotkeys'
+import {
+  getHotkeyRegistry,
+  normalizeHotkey,
+  type HotkeyCallback,
+  type HotkeyInput,
+  type HotkeyOptions,
+  type HotkeyRegistration,
+  type HotkeyRegistry,
+  type HotkeySequence,
+  type HotkeyStroke,
+  type Shortcut,
+} from '@shaulavo/hotkeys'
 import { useRegistryOptions } from './_registry-context.js'
 import { resolveTarget } from './_registration.js'
 import type { UseHotkeyOptions } from './useHotkey.js'
-import type {
-  HotkeyCallback,
-  HotkeyInput,
-  HotkeyOptions,
-  HotkeyRegistration,
-  HotkeyRegistry,
-  HotkeySequence,
-  HotkeyStroke,
-  Shortcut,
-} from '@shaulavo/hotkeys'
 
 export type UseHotkeyDefinition = (
   | { readonly hotkey: HotkeyStroke | Shortcut; readonly sequence?: never }
@@ -60,16 +61,23 @@ function planRegistrations(
   return rows
 }
 
+function disposeIfActive(handle: Owned['handle']): { error: unknown } | undefined {
+  if (!handle.isActive) return undefined
+  try {
+    handle.dispose()
+    return undefined
+  } catch (error) {
+    return { error }
+  }
+}
+
 function releaseRegistrations(registrations: Map<string, Owned>): void {
   const owned = Array.from(registrations.values())
   registrations.clear()
   let failure: { error: unknown } | undefined
   for (const { handle } of owned) {
-    try {
-      if (handle.isActive) handle.dispose()
-    } catch (error) {
-      failure ??= { error }
-    }
+    const error = disposeIfActive(handle)
+    if (error && !failure) failure = error
   }
   if (failure) throw failure.error
 }

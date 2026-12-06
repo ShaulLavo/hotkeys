@@ -166,16 +166,11 @@ export function createMultiHotkeyHandler(
 
   return (event: KeyboardEvent) => {
     for (const { parsed, handler, context } of parsedHandlers) {
-      if (matchesKeyboardEvent(event, parsed, resolvedPlatform)) {
-        if (preventDefault) {
-          event.preventDefault()
-        }
-        if (stopPropagation) {
-          event.stopPropagation()
-        }
-        handler(event, context)
-        return // Only handle the first match
-      }
+      if (!matchesKeyboardEvent(event, parsed, resolvedPlatform)) continue
+      if (preventDefault) event.preventDefault()
+      if (stopPropagation) event.stopPropagation()
+      handler(event, context)
+      return // Only handle the first match
     }
   }
 }

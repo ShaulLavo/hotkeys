@@ -1,7 +1,11 @@
-import { matchesHeldModifiers, parseHotkey } from '@shaulavo/hotkeys'
+import {
+  matchesHeldModifiers,
+  parseHotkey,
+  type HeldModifierOptions,
+  type HotkeyStroke,
+} from '@shaulavo/hotkeys'
 import { useMemo } from 'react'
 import { useKeyState } from './_use-key-state.js'
-import type { HeldModifierOptions, HotkeyStroke } from '@shaulavo/hotkeys'
 
 /**
  * Returns a boolean indicating whether held modifiers reveal this shortcut.

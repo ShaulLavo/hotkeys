@@ -9,25 +9,32 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
+  type Ref,
+  type RefCallback,
+  type RefObject,
 } from 'react'
-import { createBrowserDispatcher } from '@shaulavo/hotkeys'
-import { RegistryContext } from './_registry-context.js'
-import { attachFocusNode, nextFocusMountSequence } from './_focus-groups.js'
+import {
+  createBrowserDispatcher,
+  type AnyCommands,
+  type BrowserDispatcher,
+  type BrowserDispatcherOptions,
+  type CommandMap,
+  type FocusNode,
+  type HotkeyRegistry,
+  type KeymapEntry,
+  type PendingChordLabel,
+} from '@shaulavo/hotkeys'
+import { RegistryContext, type HotkeysProviderOptions } from './_registry-context.js'
+import {
+  attachFocusNode,
+  nextFocusMountSequence,
+  type FocusAttachment,
+  type FocusCommands,
+  type FocusContextReader,
+} from './_focus-groups.js'
 import type { FocusOrder } from '../dispatch/_focus-node-control.js'
 import { observeTargetRef } from './_focus-targets.js'
-import type { FocusAttachment, FocusCommands, FocusContextReader } from './_focus-groups.js'
-import type { HotkeysProviderOptions } from './_registry-context.js'
-import type {
-  AnyCommands,
-  BrowserDispatcher,
-  BrowserDispatcherOptions,
-  CommandMap,
-  FocusNode,
-  HotkeyRegistry,
-  KeymapEntry,
-  PendingChordLabel,
-} from '@shaulavo/hotkeys'
-import type { ReactNode, Ref, RefCallback, RefObject } from 'react'
 
 export type { HotkeysProviderOptions }
 

@@ -1,5 +1,4 @@
-import { createStore, readonlyStore } from './_store.js'
-import type { ReadonlyStore } from './_store.js'
+import { createStore, readonlyStore, type ReadonlyStore } from './_store.js'
 import { findHotkeyConflicts } from './conflicts.js'
 import { captureRecordedChord, startRecordingSession } from './_recorder-chord.js'
 import { parseHotkey } from './parse.js'

@@ -3,9 +3,8 @@
 // USER → 'user', VIM → 'pack', BASE → 'base', DEFAULT → 'default'.
 import { describe, expect, it } from 'vitest'
 import { bindingsForInput } from '../../src/dispatch/keymap.js'
-import { compileKeymap, createKeyInput, parseKeyContext } from '../../src'
+import { compileKeymap, createKeyInput, parseKeyContext, type KeymapEntry } from '../../src'
 import { resolveKeymapNode, trieStep } from '../../src/adapter/index.js'
-import type { KeymapEntry } from '../../src'
 
 function strokeCode(key: string): string {
   if (/^[a-z]$/.test(key)) return `Key${key.toUpperCase()}`

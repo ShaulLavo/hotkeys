@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { HotkeyRecorder } from '@shaulavo/hotkeys'
+import { HotkeyRecorder, type Hotkey, type HotkeyRecorderOptions } from '@shaulavo/hotkeys'
 import { useRegistryOptions } from './_registry-context.js'
 import { useRecorderControls } from './_use-recorder.js'
-import type { Hotkey, HotkeyRecorderOptions } from '@shaulavo/hotkeys'
 
 export interface ReactHotkeyRecorder {
   /** Whether recording is currently active */

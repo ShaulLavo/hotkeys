@@ -56,29 +56,35 @@ function measure(count: number, subscribed: boolean) {
   }
 }
 
-try {
+function logBenchmarkRow(count: number, subscribed: boolean): void {
+  const rounds = Array.from({ length: 5 }, () => measure(count, subscribed))
+  const median = (field: keyof ReturnType<typeof measure>) =>
+    rounds
+      .map((result) => result[field])
+      .sort((a, b) => a - b)[2]!
+      .toFixed(3)
+  console.log({
+    count,
+    subscribed,
+    unit: 'ms',
+    register: median('register'),
+    firstKey: median('firstKey'),
+    metadata: median('metadata'),
+    keydownAndKeyup: median('keydownAndKeyup'),
+    remove: median('remove'),
+    publications: median('published'),
+  })
+}
+
+function runBenchmarkMatrix(): void {
   measure(50, false)
   for (const count of [100, 500, 1000]) {
-    for (const subscribed of [false, true]) {
-      const rounds = Array.from({ length: 5 }, () => measure(count, subscribed))
-      const median = (field: keyof ReturnType<typeof measure>) =>
-        rounds
-          .map((result) => result[field])
-          .sort((a, b) => a - b)[2]!
-          .toFixed(3)
-      console.log({
-        count,
-        subscribed,
-        unit: 'ms',
-        register: median('register'),
-        firstKey: median('firstKey'),
-        metadata: median('metadata'),
-        keydownAndKeyup: median('keydownAndKeyup'),
-        remove: median('remove'),
-        publications: median('published'),
-      })
-    }
+    for (const subscribed of [false, true]) logBenchmarkRow(count, subscribed)
   }
+}
+
+try {
+  runBenchmarkMatrix()
 } finally {
   browser.close()
 }

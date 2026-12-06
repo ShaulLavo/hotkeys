@@ -3,9 +3,9 @@ import {
   logicalKeySlot,
   modifierMask,
   physicalSlot,
+  type StrokeCandidateInput,
 } from '../_stroke-candidates.js'
 import { normalizeHotkey, parseHotkey } from '../parse.js'
-import type { StrokeCandidateInput } from '../_stroke-candidates.js'
 import type { KeymapBinding, KeymapPlatform } from './types.js'
 
 export type KeymapNode<Payload> = {

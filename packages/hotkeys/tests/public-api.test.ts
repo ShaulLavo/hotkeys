@@ -1,12 +1,18 @@
-import coreSource from '../src/index.ts?raw'
-import adapterSource from '../src/adapter/index.ts?raw'
-import reactSource from '../src/react/index.ts?raw'
-import terminalSource from '../src/terminal/index.ts?raw'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import * as hotkeys from '../src/index.js'
 import * as adapter from '../src/adapter/index.js'
 import * as react from '../src/react/index.js'
 import * as terminal from '../src/terminal/index.js'
+
+const coreSource = readFileSync(resolve(import.meta.dirname, '../src/index.ts'), 'utf8')
+const adapterSource = readFileSync(resolve(import.meta.dirname, '../src/adapter/index.ts'), 'utf8')
+const reactSource = readFileSync(resolve(import.meta.dirname, '../src/react/index.ts'), 'utf8')
+const terminalSource = readFileSync(
+  resolve(import.meta.dirname, '../src/terminal/index.ts'),
+  'utf8',
+)
 
 it.each([
   [

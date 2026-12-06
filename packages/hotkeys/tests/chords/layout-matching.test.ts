@@ -1,9 +1,12 @@
 import { expect, test } from 'vitest'
-import { buildKeymapTrie, trieStep } from '../../src/adapter/index.js'
-import { createKeyInput, matchesKeyInput } from '../../src/index.js'
+import { buildKeymapTrie, trieStep, type KeymapBinding } from '../../src/adapter/index.js'
+import {
+  createKeyInput,
+  matchesKeyInput,
+  type KeyInput,
+  type HotkeyStroke,
+} from '../../src/index.js'
 import { parseRegisterableHotkey } from '../../src/parse.js'
-import type { KeyInput, HotkeyStroke } from '../../src/index.js'
-import type { KeymapBinding } from '../../src/adapter/index.js'
 
 function expectMatch(input: KeyInput, hotkey: HotkeyStroke, expected: boolean) {
   const parsed = parseRegisterableHotkey(hotkey, 'linux')

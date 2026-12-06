@@ -7,8 +7,7 @@ import {
   expectLatestClosureState,
   expectRegistrationIdPreserved,
 } from './_hotkey-test-helpers'
-import { useHotkeys } from '../../src/react/useHotkeys'
-import type { UseHotkeyDefinition } from '../../src/react/useHotkeys'
+import { useHotkeys, type UseHotkeyDefinition } from '../../src/react/useHotkeys'
 
 describe('useHotkeys', () => {
   beforeEach(() => {

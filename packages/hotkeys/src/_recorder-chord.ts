@@ -37,8 +37,11 @@ export function hotkeyChordFromKeydown(
   const options = { platform, mode: modifierMode === 'adaptive' ? 'adaptive' : 'resolved' } as const
   if (recordBy === 'code') {
     // Remove logical identity rather than placing a physical code in the key field.
-    const { key: _key, code: _code, ...modifiers } = parsed
-    return normalizeHotkey({ ...modifiers, code: event.code }, options) as Hotkey
+    const { ctrl, shift, alt, meta, modifiers } = parsed
+    return normalizeHotkey(
+      { ctrl, shift, alt, meta, modifiers, code: event.code },
+      options,
+    ) as Hotkey
   }
   return parsed.key ? (normalizeHotkey(parsed, options) as Hotkey) : null
 }

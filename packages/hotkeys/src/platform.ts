@@ -22,9 +22,7 @@ export function detectPlatform(): Platform {
     return 'linux' // Default for SSR
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   const platform = navigator.platform?.toLowerCase() ?? ''
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   const userAgent = navigator.userAgent?.toLowerCase() ?? ''
 
   if (platform.includes('mac') || userAgent.includes('mac')) {

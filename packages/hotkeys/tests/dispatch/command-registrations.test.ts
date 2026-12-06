@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
-import { createDispatcher, createKeyInput } from '../../src'
-import type { Dispatcher } from '../../src'
+import { createDispatcher, createKeyInput, type Dispatcher } from '../../src'
 
 let dispatcher: Dispatcher<unknown> | undefined
 afterEach(() => {

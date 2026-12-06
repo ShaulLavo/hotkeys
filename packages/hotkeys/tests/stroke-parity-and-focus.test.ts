@@ -7,8 +7,11 @@ import {
   createKeyInput,
   keyInputFromKeyboardEvent,
   matchesKeyInput,
+  type Hotkey,
+  type HotkeyRegistry,
+  type KeyInput,
+  type Platform,
 } from '../src/index.js'
-import type { Hotkey, HotkeyRegistry, KeyInput, Platform } from '../src/index.js'
 
 const disposers: Array<() => void> = []
 

@@ -1,7 +1,15 @@
-import { createDispatcher } from '@shaulavo/hotkeys'
-import { keyInputFromTerminalKey, terminalKeyEffects } from '../adapters/terminal.js'
-import type { AnyCommands, CommandMap, Dispatcher, DispatcherOptions } from '@shaulavo/hotkeys'
-import type { TerminalKeyLike } from '../adapters/terminal.js'
+import {
+  createDispatcher,
+  type AnyCommands,
+  type CommandMap,
+  type Dispatcher,
+  type DispatcherOptions,
+} from '@shaulavo/hotkeys'
+import {
+  keyInputFromTerminalKey,
+  terminalKeyEffects,
+  type TerminalKeyLike,
+} from '../adapters/terminal.js'
 
 export { keyInputFromTerminalKey, terminalKeyEffects }
 export type { TerminalKeyLike }

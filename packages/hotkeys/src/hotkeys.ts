@@ -1,8 +1,7 @@
 import { requireShortcut } from './shortcut.js'
-import { createStore, readonlyStore } from './_store.js'
-import type { ReadonlyStore } from './_store.js'
+import { createStore, readonlyStore, type ReadonlyStore } from './_store.js'
 import { logicalKeySlot } from './_stroke-candidates.js'
-import { createBrowserDispatcher } from './adapters/browser-dispatcher.js'
+import { createBrowserDispatcher, type BrowserDispatcher } from './adapters/browser-dispatcher.js'
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
 import { registryRuntimeControl } from './chords/runtime.js'
 import { isRecordingEvent } from './_recording-guard.js'
@@ -11,7 +10,6 @@ import { getDefaultIgnoreInputs, handleConflict, optionsEqual } from './_registr
 import { matchesKeyInput } from './match.js'
 import { isModifierKey, normalizeHotkey, parseHotkey } from './parse.js'
 import { detectPlatform } from './platform.js'
-import type { BrowserDispatcher } from './adapters/browser-dispatcher.js'
 import type { FocusNode } from './dispatch/dispatcher.js'
 import type { KeyInput } from './key-input.js'
 import type { KeymapEntry } from './dispatch/keymap.js'
@@ -188,14 +186,16 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     }
     dispatcher.setKeymap(keymap)
   }
+  function clearSupersededPending() {
+    if (dispatcher.pending() === null) return
+    const control = dispatcher[registryRuntimeControl]
+    if (control) control.clearPending('superseded')
+    else dispatcher.cancel('superseded')
+  }
   function publish(invalidateKeymap = true) {
     if (invalidateKeymap) {
       dirty = true
-      if (dispatcher.pending() !== null) {
-        const control = dispatcher[registryRuntimeControl]
-        if (control) control.clearPending('superseded')
-        else dispatcher.cancel('superseded')
-      }
+      clearSupersededPending()
     }
     const views = new Map<string, HotkeyRegistrationView>()
     for (const entry of entries.values()) views.set(entry.id, view(entry))

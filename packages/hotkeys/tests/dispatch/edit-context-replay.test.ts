@@ -1,6 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createBrowserDispatcher } from '../../src'
-import type { BrowserDispatcher } from '../../src'
+import { createBrowserDispatcher, type BrowserDispatcher } from '../../src'
 import { dispatchLetterKey as key, resetReplayDom } from './_replay-helpers'
 
 let dispatcher: BrowserDispatcher | undefined

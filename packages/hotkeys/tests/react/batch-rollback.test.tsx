@@ -1,10 +1,14 @@
-import { Component } from 'react'
+import { Component, type ReactNode } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
-import { getHotkeyRegistry, parseHotkey } from '../../src/index.js'
+import {
+  getHotkeyRegistry,
+  parseHotkey,
+  type Hotkey,
+  type HotkeyCallback,
+  type HotkeyRegistry,
+} from '../../src/index.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useHotkeys } from '../../src/react/useHotkeys.js'
-import type { ReactNode } from 'react'
-import type { Hotkey, HotkeyCallback, HotkeyRegistry } from '../../src/index.js'
 import type { UseHotkeyOptions } from '../../src/react/useHotkey.js'
 
 type Row = {

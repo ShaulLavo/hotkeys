@@ -2,14 +2,16 @@ import type { AnyCommands, CommandArgs, CommandMap, CommandName } from './comman
 import { requireShortcut } from '../shortcut.js'
 import type { HotkeyInput } from '../hotkey.types.js'
 import { normalizeHotkey } from '../parse.js'
-import { buildKeymapTrie, trieStep } from '../chords/trie.js'
-import { parseContextPredicate, predicateDepth } from '../context/predicate.js'
+import { buildKeymapTrie, trieStep, type KeymapEdge, type KeymapNode } from '../chords/trie.js'
+import {
+  parseContextPredicate,
+  predicateDepth,
+  type ContextPredicate,
+} from '../context/predicate.js'
 import type { KeyInput } from '../key-input.js'
 import type { KeyContext } from '../context/key-context.js'
-import type { ContextPredicate } from '../context/predicate.js'
 import type { KeymapBinding, KeymapPlatform } from '../chords/types.js'
 import type { KeymapSelection } from '../chords/runtime.js'
-import type { KeymapEdge, KeymapNode } from '../chords/trie.js'
 
 /**
  * Where a binding comes from, weakest first, as Zed's sources: the default keymap, a base layout
@@ -178,7 +180,7 @@ function actionable<Commands extends CommandMap>(
   for (const { binding } of ranked) {
     const { payload } = binding
     if (payload.command === null && payload.unbind === null) {
-      if (!clear || payload.rank > clear.rank) clear = payload
+      clear = !clear || payload.rank > clear.rank ? payload : clear
       continue
     }
     if (clear && payload.rank <= clear.rank) {

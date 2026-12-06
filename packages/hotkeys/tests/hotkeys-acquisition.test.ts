@@ -1,6 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createHotkeyRegistry } from '../src/index.js'
-import type { HotkeyRegistration, HotkeyRegistry } from '../src/index.js'
+import { createHotkeyRegistry, type HotkeyRegistration, type HotkeyRegistry } from '../src/index.js'
 
 let registry: HotkeyRegistry | undefined
 const subscriptions: Array<{ unsubscribe: () => void }> = []

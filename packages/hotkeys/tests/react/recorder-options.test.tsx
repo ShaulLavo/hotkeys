@@ -1,11 +1,10 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HotkeysProvider } from '../../src/react/HotkeysProvider.js'
+import { HotkeysProvider, type HotkeysProviderOptions } from '../../src/react/HotkeysProvider.js'
 import { useHotkeyRecorder } from '../../src/react/useHotkeyRecorder.js'
 import { useHotkeySequenceRecorder } from '../../src/react/useHotkeySequenceRecorder.js'
 import type { PropsWithChildren } from 'react'
 import type { HotkeyRecorderOptions, HotkeySequenceRecorderOptions } from '../../src/index.js'
-import type { HotkeysProviderOptions } from '../../src/react/HotkeysProvider.js'
 
 type RecorderOptions = HotkeyRecorderOptions & HotkeySequenceRecorderOptions
 

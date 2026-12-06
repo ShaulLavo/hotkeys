@@ -1,6 +1,5 @@
 import { useKeyState } from './_use-key-state.js'
-import { normalizeKeyName } from '@shaulavo/hotkeys'
-import type { IndividualKey } from '@shaulavo/hotkeys'
+import { normalizeKeyName, type IndividualKey } from '@shaulavo/hotkeys'
 
 /**
  * React hook that returns whether a specific key is currently being held.

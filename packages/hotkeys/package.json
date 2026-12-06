@@ -61,9 +61,6 @@
   "scripts": {
     "build": "bun scripts/build.ts && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings .",
-    "format": "oxfmt --write .",
-    "format:check": "oxfmt --check .",
     "test": "vitest run"
   },
   "devDependencies": {

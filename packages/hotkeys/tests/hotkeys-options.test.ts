@@ -1,11 +1,12 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createHotkeyRegistry, detectPlatform } from '../src/index.js'
-import type {
-  HotkeyInput,
-  HotkeyOptions,
-  HotkeyRegistry,
-  RawHotkey,
-  HotkeyTarget,
+import {
+  createHotkeyRegistry,
+  detectPlatform,
+  type HotkeyInput,
+  type HotkeyOptions,
+  type HotkeyRegistry,
+  type RawHotkey,
+  type HotkeyTarget,
 } from '../src/index.js'
 
 let registry: HotkeyRegistry | undefined

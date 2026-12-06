@@ -1,12 +1,10 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { formatHotkeySequence } from '../../src/format.js'
-import { getHotkeyRegistry } from '../../src/index.js'
+import { getHotkeyRegistry, type Hotkey, type HotkeySequence } from '../../src/index.js'
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { useHotkeySequence } from '../../src/react/useHotkeySequence.js'
-import { useHotkeys } from '../../src/react/useHotkeys.js'
-import type { Hotkey, HotkeySequence } from '../../src/index.js'
+import { useHotkeys, type UseHotkeyDefinition } from '../../src/react/useHotkeys.js'
 import type { ReactHotkeySequenceRecorder } from '../../src/react/useHotkeySequenceRecorder.js'
-import type { UseHotkeyDefinition } from '../../src/react/useHotkeys.js'
 
 afterEach(() => {
   cleanup()

@@ -1,10 +1,8 @@
 import { assertLogicalKey, splitHotkeyParts } from './_keyboard-event.js'
 import { MODIFIER_ORDER, normalizeKeyName } from './constants.js'
-import { detectPlatform } from './platform.js'
-import { keyInputFromKeyboardEvent } from './adapters/browser.js'
+import { detectPlatform, type Platform } from './platform.js'
+import { keyInputFromKeyboardEvent, type KeyboardEventLike } from './adapters/browser.js'
 import { isShortcutSequence, modifierAlias, requireShortcut } from './shortcut.js'
-import type { KeyboardEventLike } from './adapters/browser.js'
-import type { Platform } from './platform.js'
 import type { CanonicalModifier } from './key.types.js'
 import type { KeyInput } from './key-input.js'
 import type {
@@ -62,28 +60,23 @@ export function rawHotkeyToParsedHotkey(
  * and storage: `Mod` first when the platform allows, then `Alt`, then `Shift`;
  * otherwise full `Control+Alt+Shift+Meta` order.
  */
+function appendModifiers(parts: Array<string>, parsed: ParsedHotkey, canUseMod: boolean): void {
+  if (canUseMod) {
+    parts.push('Mod')
+    if (parsed.alt) parts.push('Alt')
+    if (parsed.shift) parts.push('Shift')
+    return
+  }
+  for (const modifier of MODIFIER_ORDER) {
+    if (parsed.modifiers.includes(modifier)) parts.push(modifier)
+  }
+}
+
 function normalizedHotkeyStringFromParsed(parsed: ParsedHotkey, platform: Platform): Hotkey {
   if (parsed.code === undefined) assertLogicalKey(parsed.key)
   const canUseMod = platform === 'mac' ? parsed.meta && !parsed.ctrl : parsed.ctrl && !parsed.meta
-
   const parts: Array<string> = []
-
-  if (canUseMod) {
-    parts.push('Mod')
-    if (parsed.alt) {
-      parts.push('Alt')
-    }
-    if (parsed.shift) {
-      parts.push('Shift')
-    }
-  } else {
-    for (const modifier of MODIFIER_ORDER) {
-      if (parsed.modifiers.includes(modifier)) {
-        parts.push(modifier)
-      }
-    }
-  }
-
+  appendModifiers(parts, parsed, canUseMod)
   parts.push(parsed.code !== undefined ? `[${parsed.code}]` : normalizeKeyName(parsed.key))
   return parts.join('+') as Hotkey
 }

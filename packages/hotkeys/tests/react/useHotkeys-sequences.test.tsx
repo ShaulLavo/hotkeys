@@ -4,8 +4,7 @@ import { getHotkeyRegistry } from '../../src/index.js'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectRegistrationIdPreserved } from './_hotkey-test-helpers'
-import { useHotkeys } from '../../src/react/useHotkeys'
-import type { UseHotkeyDefinition } from '../../src/react/useHotkeys'
+import { useHotkeys, type UseHotkeyDefinition } from '../../src/react/useHotkeys'
 
 function dispatchKey(key: string) {
   document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))

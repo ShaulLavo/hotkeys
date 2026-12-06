@@ -1,8 +1,12 @@
 // Translated from Zed's crates/gpui/src/keymap/context.rs tests (zed-industries/zed@933d8d9).
 import { describe, expect, it } from 'vitest'
-import { createKeyContext, parseContextPredicate, parseKeyContext } from '../../src'
+import {
+  createKeyContext,
+  parseContextPredicate,
+  parseKeyContext,
+  type ContextPredicate,
+} from '../../src'
 import { evaluatePredicate, predicateDepth } from '../../src/adapter/index.js'
-import type { ContextPredicate } from '../../src'
 
 const id = (name: string): ContextPredicate => ({ kind: 'identifier', name })
 const not = (predicate: ContextPredicate): ContextPredicate => ({ kind: 'not', predicate })
