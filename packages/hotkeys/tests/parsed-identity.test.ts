@@ -1,5 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { getHotkeyRegistry, HotkeyRecorder, parseHotkey } from '../src'
+import {
+  getHotkeyRegistry,
+  HotkeyRecorder,
+  parseHotkey,
+  type HotkeyRecorderOptions,
+  type ParsedHotkey,
+  type ParsedModifiers,
+} from '../src'
 import { createHotkeyHandler } from '../src/match.js'
 import { formatHotkey } from '../src/format.js'
 import {
@@ -8,7 +15,6 @@ import {
   rawHotkeyToParsedHotkey,
 } from '../src/parse.js'
 import { parseKeyboardEvent } from '../src/_browser-parse.js'
-import type { HotkeyRecorderOptions, ParsedHotkey, ParsedModifiers } from '../src'
 
 const modifiers: ParsedModifiers = {
   ctrl: false,

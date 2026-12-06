@@ -1,13 +1,12 @@
-import { StrictMode, useRef, useState } from 'react'
+import { StrictMode, useRef, useState, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal, flushSync } from 'react-dom'
-import type { RefObject } from 'react'
 import {
   createBrowserDispatcher,
   createHotkeyRegistry,
   getKeyStateTracker,
+  type KeymapEntry,
 } from '@shaulavo/hotkeys'
-import type { KeymapEntry } from '@shaulavo/hotkeys'
 import { createHotkeysContext, useHotkeys, useKeyHold } from '@shaulavo/hotkeys/react'
 
 type Commands = { workspace: void; editor: void; chord: void }
@@ -68,9 +67,14 @@ const rows = [
 ] as const
 
 function Editor() {
-  const target = useRef<HTMLTextAreaElement>(null)
-  App.useFocusNode({ context: 'Editor', target, commands: { editor: () => log('editor') } })
-  return <EditorField target={target} />
+  const targetRef = useRef<HTMLTextAreaElement>(null)
+  // oxlint-disable-next-line oxc-react-compiler/refs -- exercises passing a RefObject to useFocusNode (read only inside effects)
+  App.useFocusNode({
+    context: 'Editor',
+    target: targetRef,
+    commands: { editor: () => log('editor') },
+  })
+  return <EditorField target={targetRef} />
 }
 
 function EditorField({ target }: { target: RefObject<HTMLTextAreaElement | null> }) {

@@ -1,5 +1,4 @@
-import { keyInputFromKeyboardEvent } from './adapters/browser.js'
-import type { KeyboardEventLike } from './adapters/browser.js'
+import { keyInputFromKeyboardEvent, type KeyboardEventLike } from './adapters/browser.js'
 import { normalizeHotkeyFromKeyInput, parseKeyInput } from './parse.js'
 import { detectPlatform } from './platform.js'
 import type { Hotkey, ParsedHotkey } from './hotkey.types.js'

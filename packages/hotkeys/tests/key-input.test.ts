@@ -4,9 +4,10 @@ import {
   keyInputFromKeyboardEvent,
   matchesKeyInput,
   matchesKeyboardEvent,
+  type Hotkey,
+  type KeyboardEventLike,
 } from '../src'
 import { normalizeHotkeyFromKeyInput, parseKeyInput } from '../src/parse.js'
-import type { Hotkey, KeyboardEventLike } from '../src'
 
 function keyboardEvent(
   init: Partial<KeyboardEventLike> & { altGraph?: boolean },

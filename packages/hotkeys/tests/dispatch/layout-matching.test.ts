@@ -6,13 +6,11 @@ import {
   createHotkeyRegistry,
   keyInputFromKeyboardEvent,
   matchesKeyboardEvent,
-} from '../../src/index.js'
-import type {
-  BrowserDispatcher,
-  HotkeyInput,
-  HotkeyRegistry,
-  KeymapEntry,
-  HotkeyStroke,
+  type BrowserDispatcher,
+  type HotkeyInput,
+  type HotkeyRegistry,
+  type KeymapEntry,
+  type HotkeyStroke,
 } from '../../src/index.js'
 
 let dispatcher: BrowserDispatcher | undefined

@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest'
 import { PUNCTUATION_CODE_MAP } from '../../src/constants.js'
-import { buildKeymapTrie, trieStep } from '../../src/adapter/index.js'
+import { buildKeymapTrie, trieStep, type KeymapBinding } from '../../src/adapter/index.js'
 import { createKeyInput } from '../../src'
-import type { KeymapBinding } from '../../src/adapter/index.js'
 
 function stroke(key: string, code: string, mask: number, altGraph = false) {
   return createKeyInput({

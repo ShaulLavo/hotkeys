@@ -1,16 +1,18 @@
-import { selectTrieStep } from '../chords/runtime.js'
+import { selectTrieStep, type KeymapSelection } from '../chords/runtime.js'
 import { predicateDepth } from '../context/predicate.js'
-import { createKeyInput } from '../key-input.js'
+import { createKeyInput, type KeyInput } from '../key-input.js'
 import { isModifierKey, parseHotkey } from '../parse.js'
 import { requireShortcut } from '../shortcut.js'
-import { effectiveBindings, resolveKeymapNode } from './keymap.js'
-import type { KeymapSelection } from '../chords/runtime.js'
+import {
+  effectiveBindings,
+  resolveKeymapNode,
+  type CompiledBinding,
+  type CompiledKeymap,
+} from './keymap.js'
 import type { KeymapNode } from '../chords/trie.js'
 import type { KeyContext } from '../context/key-context.js'
 import type { HotkeyInput } from '../hotkey.types.js'
-import type { KeyInput } from '../key-input.js'
 import type { AnyCommands, CommandMap } from './commands.js'
-import type { CompiledBinding, CompiledKeymap } from './keymap.js'
 
 export type ExplainOptions<Source = unknown, Commands extends CommandMap = AnyCommands> = {
   readonly contextStack?: readonly KeyContext[]
@@ -265,9 +267,7 @@ function continuationsFrom<Commands extends CommandMap>(
 
 function* childrenOf<Payload>(node: KeymapNode<Payload>) {
   for (const children of node.next.values()) {
-    for (const edge of children) {
-      if (edge) yield edge.node
-    }
+    yield* children.filter((edge) => edge !== undefined).map((edge) => edge.node)
   }
 }
 

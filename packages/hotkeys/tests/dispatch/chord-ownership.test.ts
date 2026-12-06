@@ -1,12 +1,14 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createBrowserDispatcher, createDispatcher, createKeyInput } from '../../src/index.js'
-import type {
-  BrowserDispatcher,
-  CommandEvent,
-  CompiledBinding,
-  Dispatcher,
-  KeyInput,
-  KeymapSequenceEvent,
+import {
+  createBrowserDispatcher,
+  createDispatcher,
+  createKeyInput,
+  type BrowserDispatcher,
+  type CommandEvent,
+  type CompiledBinding,
+  type Dispatcher,
+  type KeyInput,
+  type KeymapSequenceEvent,
 } from '../../src/index.js'
 
 type Source = { readonly key: string }

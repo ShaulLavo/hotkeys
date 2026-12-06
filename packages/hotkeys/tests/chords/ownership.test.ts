@@ -1,8 +1,15 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createChordRuntime } from '../../src/adapter/index.js'
-import { createKeyInput } from '../../src/index.js'
-import type { ChordRuntime, ChordRuntimeOptions, KeymapBinding } from '../../src/adapter/index.js'
-import type { KeymapSequenceEvent, PendingChordLabel } from '../../src/index.js'
+import {
+  createChordRuntime,
+  type ChordRuntime,
+  type ChordRuntimeOptions,
+  type KeymapBinding,
+} from '../../src/adapter/index.js'
+import {
+  createKeyInput,
+  type KeymapSequenceEvent,
+  type PendingChordLabel,
+} from '../../src/index.js'
 
 type Source = { readonly key: string }
 type Options = ChordRuntimeOptions<string, null, Source>
@@ -281,45 +288,47 @@ test.each(['swallow', 'captureContext', 'currentFocus', 'isAvailable'] as const)
   'disposal from %s cannot arm a prefix or schedule later recovery',
   (callback) => {
     vi.useFakeTimers()
-    let h: ReturnType<typeof setup>
+    const harnessRef: { current?: ReturnType<typeof setup> } = {}
+    const dispose = () => harnessRef.current!.runtime.dispose()
     let hooks: Hooks
     if (callback === 'swallow') {
       hooks = {
         effects: {
           preventDefault: () => {},
           stopPropagation: () => {},
-          swallow: () => h.runtime.dispose(),
+          swallow: dispose,
         },
       }
     } else if (callback === 'captureContext') {
       hooks = {
         captureContext: () => {
-          h.runtime.dispose()
+          dispose()
           return null
         },
       }
     } else if (callback === 'currentFocus') {
       hooks = {
         currentFocus: () => {
-          h.runtime.dispose()
+          dispose()
           return 'target'
         },
       }
     } else {
       hooks = {
         isAvailable: () => {
-          h.runtime.dispose()
+          dispose()
           return true
         },
       }
     }
-    h = setup(
+    const h = setup(
       [
         { chord: ['G'], payload: 'prefix' },
         { chord: ['G', 'H'], payload: 'longer' },
       ],
       hooks,
     )
+    harnessRef.current = h
     expect(() => h.press('g')).not.toThrow()
     expect(h.runtime.pending()).toBeNull()
     expect(h.runtime.wantsCapture()).toBe(false)

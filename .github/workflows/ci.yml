@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -23,23 +24,46 @@ jobs:
         run: |
           echo '::error::Mark this PR ready for review to run the required checks.'
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
+      - uses: ShaulLavo/standards/actions/setup@12a6ababd887088f7fb1a623ab0124f24f0e050f # v0.2.0
         with:
-          bun-version-file: package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.bun/install/cache
-            ~/.npm
-          key: hotkeys-bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json', 'patches/*') }}
-          restore-keys: hotkeys-bun-${{ runner.os }}-
+          toolchains: bun,node
       - run: bun install --frozen-lockfile
-      - run: bun run verify
-      - run: bunx --no-install playwright install --with-deps --only-shell chromium
-      - run: bun run test:browser
+      - name: Verify
+        env:
+          STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
+        run: bun run check
+      - run: bun x --no-install playwright install --with-deps --only-shell chromium
+      - name: Browser consumer smoke
+        env:
+          STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
+        run: bun run test:browser
+      - name: Code quality report
+        if: always()
+        env:
+          STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
+        run: |
+          mkdir -p "$RUNNER_TEMP/code-quality"
+          bun x --no-install standards codequality --report-dir "$RUNNER_TEMP/code-quality" || true
+      - name: Upload code quality report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: code-quality
+          path: ${{ runner.temp }}/code-quality
+          if-no-files-found: ignore
+      - name: Report CI summary
+        if: always()
+        env:
+          STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
+          JOB_STATUS: ${{ job.status }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
+            bun x --no-install standards report --status "$JOB_STATUS" --comment
+          else
+            bun x --no-install standards report --status "$JOB_STATUS"
+          fi

@@ -25,6 +25,16 @@ for (const entry of entries.filter((item) => item.isDirectory())) {
 const temporary = []
 let sampleCount = 0
 
+async function writeSnippets(scratch, snippets) {
+  const files = []
+  for (const [index, snippet] of snippets.entries()) {
+    const file = join(scratch, `sample-${index}.${snippet[1]}`)
+    await writeFile(file, `${snippet[2]}\nexport {}\n`)
+    files.push(file)
+  }
+  return files
+}
+
 try {
   for (const { file: source, directory } of documents) {
     const text = await readFile(source, 'utf8')
@@ -33,12 +43,7 @@ try {
     // Keep samples beside their package so self imports use its published exports.
     const scratch = await mkdtemp(join(directory, '.doc-samples-'))
     temporary.push(scratch)
-    const files = []
-    for (const [index, snippet] of snippets.entries()) {
-      const file = join(scratch, `sample-${index}.${snippet[1]}`)
-      await writeFile(file, `${snippet[2]}\nexport {}\n`)
-      files.push(file)
-    }
+    const files = await writeSnippets(scratch, snippets)
     const config = join(scratch, 'tsconfig.json')
     await writeFile(
       config,

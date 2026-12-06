@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire, SourceMap, stripTypeScriptTypes } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -35,6 +35,13 @@ function assertRelativePath(path, label) {
   )
 }
 
+function collectImportedFiles(file, javascript, files) {
+  for (const match of javascript.matchAll(/from\s*["'](\.\.?\/[^"']+\.js)["']/g)) {
+    const imported = join(dirname(file), match[1])
+    if (!files.includes(imported)) files.push(imported)
+  }
+}
+
 async function checkSourceMap(directory, manifest, exportKey, sourceFile, functionName) {
   const entrypoint = join(directory, manifest.exports[exportKey].import)
   const files = [entrypoint]
@@ -48,10 +55,7 @@ async function checkSourceMap(directory, manifest, exportKey, sourceFile, functi
       await checkMapping(javascript, map, sourceIndex, sourceFile, functionName)
       return
     }
-    for (const match of javascript.matchAll(/from\s*["'](\.\.?\/[^"']+\.js)["']/g)) {
-      const imported = join(dirname(file), match[1])
-      if (!files.includes(imported)) files.push(imported)
-    }
+    collectImportedFiles(file, javascript, files)
   }
   assert.fail(`${manifest.name} (${exportKey}): missing source ${sourceFile}`)
 }
@@ -144,14 +148,20 @@ try {
     }),
   )
   const bun = process.argv.includes('--bun')
+  if (!bun) {
+    execFileSync('bun', ['x', '--no-install', 'standards', 'publint', tarball], {
+      cwd: root,
+      stdio: 'inherit',
+    })
+  }
   execFileSync(
     bun ? 'bun' : 'npm',
     bun
-      ? ['install', '--ignore-scripts']
+      ? ['install', '--ignore-scripts', '--linker', 'hoisted']
       : ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=false'],
     { cwd: temporary, stdio: 'inherit' },
   )
-  const pkgDir = join(temporary, 'node_modules/@shaulavo/hotkeys')
+  const pkgDir = await realpath(join(temporary, 'node_modules/@shaulavo/hotkeys'))
   const manifest = JSON.parse(await readFile(join(pkgDir, 'package.json'), 'utf8'))
   assert.equal(manifest.version, artifact.version)
   assert.equal(manifest.scripts, undefined)

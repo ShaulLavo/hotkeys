@@ -1,10 +1,19 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { getHotkeyRegistry } from '../../src/index.js'
+import {
+  getHotkeyRegistry,
+  type Hotkey,
+  type HotkeyCallback,
+  type HotkeyStroke,
+} from '../../src/index.js'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { HotkeysProvider, useHotkey, useHotkeys, useHotkeySequence } from '../../src/react/index.js'
-import type { Hotkey, HotkeyCallback, HotkeyStroke } from '../../src/index.js'
+import {
+  HotkeysProvider,
+  useHotkey,
+  useHotkeys,
+  useHotkeySequence,
+  type UseHotkeyOptions,
+} from '../../src/react/index.js'
 import type { ReactNode } from 'react'
-import type { UseHotkeyOptions } from '../../src/react/index.js'
 
 type Fixture = {
   name: string

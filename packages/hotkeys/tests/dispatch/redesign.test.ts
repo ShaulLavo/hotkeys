@@ -5,8 +5,8 @@ import {
   createDispatcher,
   createKeyInput,
   explainKeymap,
+  type KeymapEntry,
 } from '../../src/index.js'
-import type { KeymapEntry } from '../../src/index.js'
 
 it.each(['Mod+', 'Control+Shift+', 'Mdo+S', '[KeyS', 'Control+Shift', ''])(
   'rejects invalid keymap text %j without cancelling the active chord',

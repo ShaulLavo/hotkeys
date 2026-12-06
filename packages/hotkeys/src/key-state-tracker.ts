@@ -1,5 +1,4 @@
-import { createStore, readonlyStore } from './_store.js'
-import type { ReadonlyStore } from './_store.js'
+import { createStore, readonlyStore, type ReadonlyStore } from './_store.js'
 import { MODIFIER_KEYS, normalizeKeyName } from './constants.js'
 
 /**
@@ -124,23 +123,13 @@ export class KeyStateTracker {
       this.#heldEntries.delete(identity)
 
       // Code-less keyup events can only be paired by their logical key.
-      if (!event.code) {
-        for (const [entryIdentity, entry] of this.#heldEntries) {
-          if (entry.key === key) this.#heldEntries.delete(entryIdentity)
-        }
-      }
+      if (!event.code) this.#deleteHeldMatching((entry) => entry.key === key)
 
       // When a modifier key is released, clear any non-modifier keys still
       // marked as held. On macOS, the OS intercepts modifier+key combos
       // (e.g. Cmd+S) and swallows the keyup event for the non-modifier key,
       // leaving it permanently stuck in the held set.
-      if (MODIFIER_KEYS.has(key)) {
-        for (const [entryIdentity, entry] of this.#heldEntries) {
-          if (!MODIFIER_KEYS.has(entry.key)) {
-            this.#heldEntries.delete(entryIdentity)
-          }
-        }
-      }
+      if (MODIFIER_KEYS.has(key)) this.#deleteHeldMatching((entry) => !MODIFIER_KEYS.has(entry.key))
 
       this.#syncState()
     }
@@ -163,6 +152,12 @@ export class KeyStateTracker {
     if (this.#heldEntries.size === 0) return
     this.#heldEntries.clear()
     this.#syncState()
+  }
+
+  #deleteHeldMatching(predicate: (entry: { key: string; code: string }) => boolean): void {
+    for (const [entryIdentity, entry] of this.#heldEntries) {
+      if (predicate(entry)) this.#heldEntries.delete(entryIdentity)
+    }
   }
 
   /**

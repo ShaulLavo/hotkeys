@@ -1,14 +1,18 @@
-import { compareFocusOrder, focusNodeControl } from '../dispatch/_focus-node-control.js'
-import type { FocusOrder } from '../dispatch/_focus-node-control.js'
-import { createKeyContext, parseKeyContext } from '@shaulavo/hotkeys'
-import type {
-  AnyCommands,
-  BrowserDispatcher,
-  CommandHandler,
-  CommandMap,
-  FocusNode,
-  FocusNodeContext,
-  KeyContext,
+import {
+  compareFocusOrder,
+  focusNodeControl,
+  type FocusOrder,
+} from '../dispatch/_focus-node-control.js'
+import {
+  createKeyContext,
+  parseKeyContext,
+  type AnyCommands,
+  type BrowserDispatcher,
+  type CommandHandler,
+  type CommandMap,
+  type FocusNode,
+  type FocusNodeContext,
+  type KeyContext,
 } from '@shaulavo/hotkeys'
 
 type CommandName<Commands extends CommandMap> = Extract<keyof Commands, string>

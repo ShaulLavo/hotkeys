@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDispatcher, createKeyInput } from '../../src'
-import type { KeyInput, KeymapEntry } from '../../src'
+import { createDispatcher, createKeyInput, type KeyInput, type KeymapEntry } from '../../src'
 
 afterEach(() => {
   vi.useRealTimers()

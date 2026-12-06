@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HotkeyRecorder, HotkeySequenceRecorder } from '../src/index.js'
-import type { HotkeyRecorderOptions, HotkeySequenceRecorderOptions } from '../src/index.js'
+import {
+  HotkeyRecorder,
+  HotkeySequenceRecorder,
+  type HotkeyRecorderOptions,
+  type HotkeySequenceRecorderOptions,
+} from '../src/index.js'
 
 type RecorderOptions = HotkeyRecorderOptions & HotkeySequenceRecorderOptions
 const recorders: Array<HotkeyRecorder | HotkeySequenceRecorder> = []

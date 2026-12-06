@@ -5,8 +5,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { chromium } from 'playwright'
-import type { Page } from 'playwright'
+import { chromium, type Page } from 'playwright'
 
 const root = join(import.meta.dirname, '..')
 const {

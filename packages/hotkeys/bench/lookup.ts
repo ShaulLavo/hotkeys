@@ -1,9 +1,14 @@
 // Synthetic lookup over a 255-binding table and keymap compilation. Run: bun bench/lookup.ts
 // The optional Editor trie comparison loads a checkout linked at packages/editor-core.
-import { buildKeymapTrie, trieStep } from '../src/adapter/index.js'
-import { compileKeymap, createDispatcher, keyInputFromKeyboardEvent } from '../src'
-import type { KeyboardEventLike, KeymapEntry, RawHotkey } from '../src'
-import type { KeymapBinding } from '../src/adapter/index.js'
+import { buildKeymapTrie, trieStep, type KeymapBinding } from '../src/adapter/index.js'
+import {
+  compileKeymap,
+  createDispatcher,
+  keyInputFromKeyboardEvent,
+  type KeyboardEventLike,
+  type KeymapEntry,
+  type RawHotkey,
+} from '../src'
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 const NAMED = [

@@ -11,16 +11,18 @@ let listening = false
 // Prefer the stable physical identity when modifier release changes event.key.
 const identity = (event: KeyboardEvent) => event.code || `key:${event.key}`
 
+function clearPendingNonModifiers(): void {
+  for (const [id, key] of pending) {
+    if (!MODIFIER_KEYS.has(key)) pending.delete(id)
+  }
+}
+
 /** Consumes recorded key releases and removes guards for completed chords. */
 function release(event: KeyboardEvent): void {
   if (pending.delete(identity(event))) captured.add(event)
   // macOS can swallow the main key's keyup while Command is held.
   // Releasing a modifier ends that chord, as in KeyStateTracker.
-  if (MODIFIER_KEYS.has(normalizeKeyName(event.key))) {
-    for (const [id, key] of pending) {
-      if (!MODIFIER_KEYS.has(key)) pending.delete(id)
-    }
-  }
+  if (MODIFIER_KEYS.has(normalizeKeyName(event.key))) clearPendingNonModifiers()
   cleanup()
 }
 /** Clears pending releases when focus loss prevents the browser from delivering them. */

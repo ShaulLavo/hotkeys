@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createKeymapRuntime } from '../../src/adapters/browser-keymap.js'
+import { createKeymapRuntime, type KeymapRuntime } from '../../src/adapters/browser-keymap.js'
 import type { KeymapBinding } from '../../src/adapter/index.js'
-import type { KeymapRuntime } from '../../src/adapters/browser-keymap.js'
 import type { KeymapSequenceEvent } from '../../src'
 
 let runtime: KeymapRuntime<string> | undefined

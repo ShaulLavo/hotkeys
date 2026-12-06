@@ -1,6 +1,5 @@
-import { createKeyInput } from '../key-input.js'
+import { createKeyInput, type KeyInput } from '../key-input.js'
 import type { Platform } from '../platform.js'
-import type { KeyInput } from '../key-input.js'
 
 /** The fields of a DOM `KeyboardEvent` the adapter reads; structural so the core needs no DOM types. */
 export interface KeyboardEventLike {

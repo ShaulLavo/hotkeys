@@ -1,6 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createDispatcher, createKeyInput } from '../../src'
-import type { CommandEvent, Dispatcher, KeyInput } from '../../src'
+import {
+  createDispatcher,
+  createKeyInput,
+  type CommandEvent,
+  type Dispatcher,
+  type KeyInput,
+} from '../../src'
 
 type Source = { readonly key: string }
 type Stroke = { readonly input: KeyInput; readonly source: Source }

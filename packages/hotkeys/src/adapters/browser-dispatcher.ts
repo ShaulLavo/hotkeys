@@ -1,11 +1,19 @@
 import type { AnyCommands, CommandMap } from '../dispatch/commands.js'
-import type { HostedFocusNode } from '../dispatch/dispatcher.js'
-import { createDispatcher } from '../dispatch/dispatcher.js'
+import {
+  type HostedFocusNode,
+  createDispatcher,
+  type Dispatcher,
+  type DispatcherOptions,
+  type FocusNode,
+} from '../dispatch/dispatcher.js'
 import { detectPlatform } from '../platform.js'
 import { isDomElement, isInputElement } from '../_event-target.js'
-import { attachKeyListeners, browserKeyEffects, replayTextInput } from './browser-listeners.js'
-import type { Dispatcher, DispatcherOptions, FocusNode } from '../dispatch/dispatcher.js'
-import type { KeyResetReason } from './browser-listeners.js'
+import {
+  attachKeyListeners,
+  browserKeyEffects,
+  replayTextInput,
+  type KeyResetReason,
+} from './browser-listeners.js'
 
 export type BrowserDispatcherOptions<Commands extends CommandMap = AnyCommands> = Omit<
   DispatcherOptions<KeyboardEvent, Commands>,

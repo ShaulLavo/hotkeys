@@ -10,8 +10,13 @@ import {
 import { createPortal, flushSync } from 'react-dom'
 import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { expect, expectTypeOf, it, vi } from 'vitest'
-import { createBrowserDispatcher, createHotkeyRegistry, parseShortcut } from '../../src/index.js'
-import type { BrowserDispatcher, KeymapEntry } from '../../src/index.js'
+import {
+  createBrowserDispatcher,
+  createHotkeyRegistry,
+  parseShortcut,
+  type BrowserDispatcher,
+  type KeymapEntry,
+} from '../../src/index.js'
 import {
   createHotkeysContext,
   FocusScope,
@@ -22,8 +27,8 @@ import {
   useHotkeyRegistrations,
   useKeyHold,
   usePendingChord,
+  type UseHotkeyDefinition,
 } from '../../src/react/index.js'
-import type { UseHotkeyDefinition } from '../../src/react/index.js'
 
 type Commands = { workspace: void; editor: { index: number }; commit: void }
 const App = createHotkeysContext<Commands>()

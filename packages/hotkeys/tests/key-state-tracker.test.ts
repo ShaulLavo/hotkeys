@@ -1,8 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createHotkeyRegistry } from '../src/hotkeys'
+import { createHotkeyRegistry, type HotkeyRegistry } from '../src/hotkeys'
 import { KeyStateTracker } from '../src/key-state-tracker'
-import type { HotkeyRegistry } from '../src/hotkeys'
 
 /**
  * Helper to create and dispatch a KeyboardEvent

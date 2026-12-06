@@ -5,6 +5,8 @@ import {
   HotkeySequenceRecorder,
   formatForDisplay,
   matchesKeyboardEvent,
+  type LogicalKey,
+  type ParsedHotkey,
 } from '../src'
 import { formatHotkey } from '../src/format.js'
 import {
@@ -12,7 +14,6 @@ import {
   normalizeRegisterableHotkey,
   parseRegisterableHotkey,
 } from '../src/parse.js'
-import type { LogicalKey, ParsedHotkey } from '../src'
 
 const recorders: Array<HotkeyRecorder | HotkeySequenceRecorder> = []
 afterEach(() => {

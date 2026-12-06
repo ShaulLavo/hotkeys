@@ -1,10 +1,15 @@
-import { Component } from 'react'
+import { Component, type ReactNode } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
-import { getHotkeyRegistry, parseHotkey } from '../../src/index.js'
+import {
+  getHotkeyRegistry,
+  parseHotkey,
+  type Hotkey,
+  type HotkeyCallback,
+  type HotkeyRegistry,
+} from '../../src/index.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HotkeysProvider } from '../../src/react/HotkeysProvider.js'
 import { useHotkeys } from '../../src/react/useHotkeys.js'
-import type { ReactNode } from 'react'
-import type { Hotkey, HotkeyCallback, HotkeyRegistry } from '../../src/index.js'
 import type { UseHotkeyOptions } from '../../src/react/useHotkey.js'
 
 type Row = {
@@ -17,17 +22,17 @@ class FailureBoundary extends Component<
   { children: ReactNode; onError: (error: unknown) => void },
   { failed: boolean }
 > {
-  state = { failed: false }
+  override state = { failed: false }
 
   static getDerivedStateFromError() {
     return { failed: true }
   }
 
-  componentDidCatch(error: Error) {
+  override componentDidCatch(error: Error) {
     this.props.onError(error)
   }
 
-  render() {
+  override render() {
     return this.state.failed ? <output>failed</output> : this.props.children
   }
 }
@@ -321,6 +326,41 @@ describe.each(fixtures)('$name failure cleanup', ({ keys, useBatch }) => {
     dispatch(keys('F9'))
     dispatch(keys('F10'))
     expect(callback).not.toHaveBeenCalled()
+  })
+
+  it('continues releasing remaining registrations when an earlier isActive getter throws', () => {
+    const external = registry.register(keys('F12'), vi.fn())
+    const callback = vi.fn()
+    const getterError = new Error('isActive getter failed')
+    let registered = 0
+    const throwingRegistry: HotkeyRegistry = Object.assign(Object.create(registry), {
+      register(...args: Parameters<HotkeyRegistry['register']>) {
+        const handle = registry.register(...args)
+        registered += 1
+        if (registered !== 1) return handle
+        return Object.defineProperty(Object.create(handle), 'isActive', {
+          get() {
+            throw getterError
+          },
+        })
+      },
+    })
+    const view = render(
+      <HotkeysProvider registry={throwingRegistry}>
+        <Batch rows={[row('F9', callback), row('F10', callback)]} />
+      </HotkeysProvider>,
+    )
+    let caught: unknown
+    try {
+      view.unmount()
+    } catch (error) {
+      caught = error
+    }
+    expect(caught).toBe(getterError)
+    // Second registration (F10) was still released despite the first handle's isActive getter throwing.
+    dispatch(keys('F10'))
+    expect(callback).not.toHaveBeenCalled()
+    expect(external.isActive).toBe(true)
   })
 
   it('reacquires once under StrictMode and leaves no callbacks after unmount', () => {

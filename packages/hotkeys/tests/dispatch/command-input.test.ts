@@ -1,7 +1,14 @@
 import { afterEach, expect, expectTypeOf, test, vi } from 'vitest'
-import { createDispatcher, createKeyInput } from '../../src'
+import {
+  createDispatcher,
+  createKeyInput,
+  type CommandEvent,
+  type CommandHandler,
+  type Dispatcher,
+  type KeyInput,
+  type KeymapEntry,
+} from '../../src'
 import type { ChordRuntimeOptions, KeymapBinding } from '../../src/adapter/index.js'
-import type { CommandEvent, CommandHandler, Dispatcher, KeyInput, KeymapEntry } from '../../src'
 
 type Source = { readonly key: string }
 

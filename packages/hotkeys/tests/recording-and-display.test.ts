@@ -9,11 +9,11 @@ import {
   matchesHeldModifiers,
   matchesKeyboardEvent,
   parseHotkey,
+  type Hotkey,
 } from '../src'
 import { formatHotkey } from '../src/format.js'
 import { normalizeRegisterableHotkey, rawHotkeyToParsedHotkey } from '../src/parse.js'
 import { validateHotkey } from '../src/validate.js'
-import type { Hotkey } from '../src'
 
 const instances: Array<HotkeyRecorder | HotkeySequenceRecorder> = []
 function recorder(options: ConstructorParameters<typeof HotkeyRecorder>[0]) {

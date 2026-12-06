@@ -1,16 +1,22 @@
-import { compareFocusOrder, focusNodeControl } from './_focus-node-control.js'
-import type { FocusOrder } from './_focus-node-control.js'
-import { explainKeymap } from './explain.js'
-import type { ExplainOptions, KeymapExplanation } from './explain.js'
+import { compareFocusOrder, focusNodeControl, type FocusOrder } from './_focus-node-control.js'
+import { explainKeymap, type ExplainOptions, type KeymapExplanation } from './explain.js'
 import type { HotkeyInput } from '../hotkey.types.js'
 import type { AnyCommands, CommandCall, CommandMap, CommandName } from './commands.js'
-import { createChordRuntime, registryRuntimeControl } from '../chords/runtime.js'
+import { createChordRuntime, registryRuntimeControl, type KeyEffects } from '../chords/runtime.js'
 import { detectPlatform } from '../platform.js'
-import { createKeyContext, parseKeyContext } from '../context/key-context.js'
-import { compileKeymap, resolveKeymapNode } from './keymap.js'
+import {
+  createKeyContext,
+  parseKeyContext,
+  type KeyContext,
+  type KeyContextInit,
+} from '../context/key-context.js'
+import {
+  compileKeymap,
+  resolveKeymapNode,
+  type CompiledBinding,
+  type KeymapEntry,
+} from './keymap.js'
 import type { KeyInput } from '../key-input.js'
-import type { KeyContext, KeyContextInit } from '../context/key-context.js'
-import type { KeyEffects } from '../chords/runtime.js'
 import type {
   ChordOutcome,
   KeymapBinding,
@@ -18,7 +24,6 @@ import type {
   KeymapSequenceEvent,
   PendingChordLabel,
 } from '../chords/types.js'
-import type { CompiledBinding, KeymapEntry } from './keymap.js'
 
 export type CommandEvent<
   Source,
@@ -260,6 +265,30 @@ export function createDispatcher<Source = unknown, Commands extends CommandMap =
     const focus = currentFocus()
     return !disposed && captured.revision === commandRevision && captured.focus === focus
   }
+  function runNodeHandlers(
+    state: NodeState<Source, Commands>,
+    registrations: readonly HandlerRegistration<Source>[],
+    command: string,
+    args: unknown,
+    input: KeyInput | null,
+    source: Source | null,
+    captured?: Captured<Source, Commands>,
+  ): 'handled' | 'stale' | 'continue' {
+    for (const registration of registrations) {
+      if (!commandIsCurrent(captured)) return 'stale'
+      if (!hasNode(state.node) || !state.handlers.get(command)?.has(registration)) continue
+      const handled =
+        registration.handler({
+          command,
+          args,
+          node: state.node as unknown as FocusNode<Source>,
+          input,
+          source,
+        }) !== false
+      if (handled) return 'handled'
+    }
+    return 'continue'
+  }
   function runCommand(
     path: readonly NodeState<Source, Commands>[],
     command: string,
@@ -275,20 +304,8 @@ export function createDispatcher<Source = unknown, Commands extends CommandMap =
     }))
     for (let index = notifications.length - 1; index >= 0; index -= 1) {
       const { state, registrations } = notifications[index]!
-      for (const registration of registrations) {
-        if (!commandIsCurrent(captured)) return false
-        if (!hasNode(state.node) || !state.handlers.get(command)?.has(registration)) continue
-        if (
-          registration.handler({
-            command,
-            args,
-            node: state.node as unknown as FocusNode<Source>,
-            input,
-            source,
-          }) !== false
-        )
-          return true
-      }
+      const outcome = runNodeHandlers(state, registrations, command, args, input, source, captured)
+      if (outcome !== 'continue') return outcome === 'handled'
     }
     return false
   }

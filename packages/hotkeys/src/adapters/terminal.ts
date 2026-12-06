@@ -1,5 +1,4 @@
-import { createKeyInput } from '../key-input.js'
-import type { KeyInput } from '../key-input.js'
+import { createKeyInput, type KeyInput } from '../key-input.js'
 import type { KeyEffects } from '../chords/runtime.js'
 
 /**
