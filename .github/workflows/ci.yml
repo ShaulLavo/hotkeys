@@ -43,6 +43,13 @@ jobs:
       - name: Verify
         shell: bash
         run: bun run check
+      - name: Measure artifact sizes
+        shell: bash
+        run: |
+          node_modules/.bin/standards size measure --gzip --step-summary \
+            "dist/index.js=packages/hotkeys/dist/index.js" \
+            "dist/react.js=packages/hotkeys/dist/react/index.js" \
+            "dist/terminal.js=packages/hotkeys/dist/terminal/index.js"
       - run: bun x --no-install playwright install --with-deps --only-shell chromium
       - name: Browser consumer smoke
         shell: bash
