@@ -20,7 +20,7 @@
     "format": "standards oxfmt --write",
     "format:check": "standards oxfmt --check",
     "test": "turbo run test --filter='@shaulavo/*'",
-    "verify": "bun run build && bun run typecheck && bun run lint && bun run unused:check && bun run dupes && bun run format:check && standards actionlint && standards doctor && bun run test && bun run pack && bun run test:package",
+    "verify": ".github/scripts/record-gate.sh build \"packages built\" -- bun run build && .github/scripts/record-gate.sh typecheck \"typecheck and docs samples clean\" -- bun run typecheck && bun run lint && bun run unused:check && bun run dupes && bun run format:check && standards actionlint && standards doctor && .github/scripts/record-gate.sh test \"unit tests passed\" -- bun run test && .github/scripts/record-gate.sh pack \"release tarball packed\" -- bun run pack && .github/scripts/record-gate.sh test:package \"packed npm and Bun consumer smoke passed\" -- bun run test:package",
     "check": "bun run verify",
     "pack": "node scripts/pack.mjs",
     "test:package": "node scripts/check-package.mjs && node scripts/check-package.mjs --bun",

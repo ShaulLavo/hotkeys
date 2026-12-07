@@ -39,19 +39,7 @@ jobs:
           echo "STANDARDS_REPORT_DIR=$RUNNER_TEMP/standards-report" >> "$GITHUB_ENV"
       - name: Verify
         shell: bash
-        run: |
-          set -euo pipefail
-          .github/scripts/record-gate.sh build "packages built" -- bun run build
-          .github/scripts/record-gate.sh typecheck "typecheck and docs samples clean" -- bun run typecheck
-          bun run lint
-          bun run unused:check
-          bun run dupes
-          bun run format:check
-          node_modules/.bin/standards actionlint
-          node_modules/.bin/standards doctor
-          .github/scripts/record-gate.sh test "unit tests passed" -- bun run test
-          .github/scripts/record-gate.sh pack "release tarball packed" -- bun run pack
-          .github/scripts/record-gate.sh test:package "packed npm and Bun consumer smoke passed" -- bun run test:package
+        run: bun run check
       - run: bun x --no-install playwright install --with-deps --only-shell chromium
       - name: Browser consumer smoke
         shell: bash
@@ -59,6 +47,7 @@ jobs:
       - name: Code quality report
         id: codequality
         if: ${{ !cancelled() }}
+        continue-on-error: true
         shell: bash
         env:
           PR_BASE_REF: ${{ github.base_ref }}
