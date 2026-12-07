@@ -5,5 +5,16 @@
   "minTokens": 100,
   "mode": "mild",
   "gitignore": true,
-  "ignore": ["**/node_modules/**", "**/dist/**", "**/.turbo/**", "**/coverage/**", "**/release/**"]
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.turbo/**",
+    "**/coverage/**",
+    "**/release/**",
+    "**/*.min.js",
+    "**/*.min.mjs",
+    "**/*.bundle.*",
+    "packages/hotkeys/bench/**",
+    "scripts/fixtures/**"
+  ]
 }
