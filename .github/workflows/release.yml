@@ -43,7 +43,7 @@ jobs:
             *) echo "npm registry returned HTTP $status"; exit 1 ;;
           esac
 
-      - uses: ShaulLavo/standards/actions/setup@12a6ababd887088f7fb1a623ab0124f24f0e050f # v0.2.0
+      - uses: ShaulLavo/standards/actions/setup@7752111b979ce5785080a06bc7bf59464476cdee # v0.2.4
         if: steps.version.outputs.publish == 'true'
         with:
           toolchains: bun
