@@ -28,28 +28,56 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ShaulLavo/standards/actions/setup@12a6ababd887088f7fb1a623ab0124f24f0e050f # v0.2.0
+      - uses: ShaulLavo/standards/actions/setup@21a9c5a9b5d91fe1950e2f46429dbcaf75bf3100 # v0.2.2
         with:
           toolchains: bun,node
-      - run: bun install --frozen-lockfile
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          echo "STANDARDS_REPORT_DIR=$RUNNER_TEMP/standards-report" >> "$GITHUB_ENV"
       - name: Verify
-        env:
-          STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
-        run: bun run check
+        shell: bash
+        run: |
+          set -euo pipefail
+          .github/scripts/record-gate.sh build "packages built" -- bun run build
+          .github/scripts/record-gate.sh typecheck "typecheck and docs samples clean" -- bun run typecheck
+          bun run lint
+          bun run unused:check
+          bun run dupes
+          bun run format:check
+          node_modules/.bin/standards actionlint
+          node_modules/.bin/standards doctor
+          .github/scripts/record-gate.sh test "unit tests passed" -- bun run test
+          .github/scripts/record-gate.sh pack "release tarball packed" -- bun run pack
+          .github/scripts/record-gate.sh test:package "packed npm and Bun consumer smoke passed" -- bun run test:package
       - run: bun x --no-install playwright install --with-deps --only-shell chromium
       - name: Browser consumer smoke
-        env:
-          STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
-        run: bun run test:browser
+        shell: bash
+        run: .github/scripts/record-gate.sh test:browser "browser consumer smoke passed" -- bun run test:browser
       - name: Code quality report
-        if: always()
+        id: codequality
+        if: ${{ !cancelled() }}
+        shell: bash
         env:
-          STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
         run: |
+          set -euo pipefail
+          if [ ! -x node_modules/.bin/standards ]; then
+            exit 0
+          fi
           mkdir -p "$RUNNER_TEMP/code-quality"
-          bun x --no-install standards codequality --report-dir "$RUNNER_TEMP/code-quality" || true
+          args=(codequality --report-dir "$RUNNER_TEMP/code-quality")
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_REF" ]; then
+            args+=(--base "refs/remotes/origin/$PR_BASE_REF")
+          elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$PUSH_BASE_SHA" ] && [[ ! "$PUSH_BASE_SHA" =~ ^0+$ ]]; then
+            args+=(--base "$PUSH_BASE_SHA")
+          fi
+          node_modules/.bin/standards "${args[@]}" > /dev/null
       - name: Upload code quality report
-        if: always()
+        if: always() && steps.codequality.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: code-quality
@@ -57,13 +85,23 @@ jobs:
           if-no-files-found: ignore
       - name: Report CI summary
         if: always()
+        timeout-minutes: 5
+        shell: bash
         env:
           STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
           JOB_STATUS: ${{ job.status }}
           GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
-            bun x --no-install standards report --status "$JOB_STATUS" --comment
-          else
-            bun x --no-install standards report --status "$JOB_STATUS"
+          set -euo pipefail
+          args=(report --status "$JOB_STATUS")
+          if [ "$JOB_STATUS" != "cancelled" ] && [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$REPO" ]; then
+            args+=(--comment)
+          fi
+          if [ -x node_modules/.bin/standards ]; then
+            if ! node_modules/.bin/standards "${args[@]}"; then
+              echo "::warning::standards report exited non-zero; skipping CI summary report."
+            fi
           fi

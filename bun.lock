@@ -5,7 +5,7 @@
     "": {
       "name": "hotkeys-workspace",
       "devDependencies": {
-        "@shaulavo/standards": "0.2.0",
+        "@shaulavo/standards": "0.2.2",
         "playwright": "1.65.1",
         "turbo": "2.11.5",
         "typescript": "7.0.2",
@@ -263,7 +263,7 @@
 
     "@shaulavo/hotkeys": ["@shaulavo/hotkeys@workspace:packages/hotkeys"],
 
-    "@shaulavo/standards": ["@shaulavo/standards@0.2.0", "", { "dependencies": { "@tsconfig/bun": "1.0.12", "@tsconfig/node24": "24.0.6", "jscpd": "5.4.2", "knip": "6.41.0", "oxc-parser": "0.160.0", "oxc-plugin-react-compiler": "0.2.0", "oxfmt": "0.70.0", "oxlint": "1.88.0", "publint": "0.3.25" }, "bin": { "standards": "dist/cli.js" } }, "sha512-n1/fRL9AdixdZsV/ytbhW5psbr5Tyc9lo++1l/HJPwwY2Vk5A/3MPYlKhTMpVY8bULDrHQriunrhS8zx9KCBWw=="],
+    "@shaulavo/standards": ["@shaulavo/standards@0.2.2", "", { "dependencies": { "@tsconfig/bun": "1.0.12", "@tsconfig/node24": "24.0.6", "jscpd": "5.4.2", "knip": "6.41.0", "oxc-parser": "0.160.0", "oxc-plugin-react-compiler": "0.2.0", "oxfmt": "0.70.0", "oxlint": "1.88.0", "publint": "0.3.25" }, "bin": { "standards": "dist/cli.js" } }, "sha512-Ehvm3OxN5DzBm1OgCX7zbbnI2ToNUlOoa4c+XL6dWs9bBa79i1KxxwJ5DN08DVCdY2PqvkiZ7dLid0zWrveKKg=="],
 
     "@testing-library/dom": ["@testing-library/dom@10.4.2", "", { "dependencies": { "@babel/code-frame": "^7.10.4", "@babel/runtime": "^7.12.5", "@types/aria-query": "^5.0.1", "aria-query": "5.3.0", "dom-accessibility-api": "^0.5.9", "lz-string": "^1.5.0", "picocolors": "1.1.1", "pretty-format": "^27.0.2" } }, "sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q=="],
 
