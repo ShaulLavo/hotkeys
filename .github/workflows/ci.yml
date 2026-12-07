@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -16,6 +15,10 @@ concurrency:
 
 jobs:
   verify:
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,7 +31,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ShaulLavo/standards/actions/setup@7752111b979ce5785080a06bc7bf59464476cdee # v0.2.4
+      - uses: ShaulLavo/standards/actions/setup@6ea1ab249e65fc0776651115dbb0fef6f640aeab # v0.2.5
         with:
           toolchains: bun,node
       - name: Install dependencies
@@ -74,10 +77,13 @@ jobs:
           if-no-files-found: ignore
       - name: Report CI summary
         if: always()
+        continue-on-error: true
         timeout-minutes: 5
         shell: bash
         env:
           STANDARDS_REPORT_DIR: ${{ runner.temp }}/standards-report
+          STANDARDS_INGEST_URL: ${{ vars.STANDARDS_INGEST_URL }}
+          STANDARDS_REPORT_SOURCE: workflow-rollup
           JOB_STATUS: ${{ job.status }}
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
@@ -90,7 +96,7 @@ jobs:
             args+=(--comment)
           fi
           if [ -x node_modules/.bin/standards ]; then
-            if ! node_modules/.bin/standards "${args[@]}"; then
-              echo "::warning::standards report exited non-zero; skipping CI summary report."
+            if ! timeout 240 node_modules/.bin/standards "${args[@]}"; then
+              echo "::warning::standards report failed or timed out; skipping CI summary report."
             fi
           fi

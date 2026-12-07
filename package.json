@@ -27,7 +27,7 @@
     "test:browser": "node scripts/check-packed-browser.mts"
   },
   "devDependencies": {
-    "@shaulavo/standards": "0.2.4",
+    "@shaulavo/standards": "0.2.5",
     "playwright": "1.65.1",
     "turbo": "2.11.5",
     "typescript": "7.0.2"
