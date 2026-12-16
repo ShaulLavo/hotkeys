@@ -63,7 +63,8 @@ export function replayTextInput(input: KeyInput, event: KeyboardEvent): void {
 
 /**
  * Listens on `root` for idle keys and on its document while a chord is pending, and cancels the
- * pending chord on blur, hidden tab, pointer down and focus leaving an element root.
+ * pending chord on blur, hidden tab, pointer down and focus leaving an element root. With
+ * `listenKeys` false it adds no key listeners: the host offers every keydown and keyup to `claim`.
  */
 export function attachKeyListeners(
   root: HTMLElement | Document,
@@ -72,6 +73,7 @@ export function attachKeyListeners(
   beforeKey?: (event: KeyboardEvent) => void,
   onReset?: (reason: KeyResetReason) => void,
   capture = false,
+  listenKeys = true,
 ): KeyListeners {
   const document = 'defaultView' in root ? root : root.ownerDocument
   const window = document.defaultView
@@ -81,7 +83,8 @@ export function attachKeyListeners(
   let disposed = false
 
   function syncCapture() {
-    if (!disposed && target().wantsCapture()) document.addEventListener('keydown', onCapture, true)
+    if (!disposed && listenKeys && target().wantsCapture())
+      document.addEventListener('keydown', onCapture, true)
     else document.removeEventListener('keydown', onCapture, true)
   }
   function claim(event: KeyboardEvent): boolean {
@@ -148,9 +151,11 @@ export function attachKeyListeners(
     document.removeEventListener('pointerdown', onPointerDown, true)
     window?.removeEventListener('blur', onBlur)
   }
-  root.addEventListener('keydown', onKeyDown, capture)
+  if (listenKeys) {
+    root.addEventListener('keydown', onKeyDown, capture)
+    document.addEventListener('keyup', onKeyUp, true)
+  }
   root.addEventListener('focusout', onFocusOut)
-  document.addEventListener('keyup', onKeyUp, true)
   document.addEventListener('visibilitychange', onVisibilityChange)
   document.addEventListener('pointerdown', onPointerDown, true)
   window?.addEventListener('blur', onBlur)
