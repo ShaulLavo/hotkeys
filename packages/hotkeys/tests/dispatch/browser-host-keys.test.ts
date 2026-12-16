@@ -37,20 +37,32 @@ function press(target: Element, key: string, init: KeyboardEventInit = {}) {
   return { down, up }
 }
 
-/** Records the key listeners a dispatcher adds to the document and to `root`. */
-function recordKeyListeners(root: Element): Listening[] {
-  const added: Listening[] = []
+type KeyListenerLog = { readonly added: Listening[]; readonly removed: Listening[] }
+
+/** Records the key listeners a dispatcher adds to or removes from the document and `root`. */
+function recordKeyListeners(root: HTMLElement | Document): KeyListenerLog {
+  const log: KeyListenerLog = { added: [], removed: [] }
   const record = (target: string, owner: EventTarget) => {
-    const original = owner.addEventListener.bind(owner)
+    const add = owner.addEventListener.bind(owner)
+    const remove = owner.removeEventListener.bind(owner)
+    const entry = (type: string, options: boolean | EventListenerOptions | undefined) => ({
+      target,
+      type,
+      capture: typeof options === 'boolean' ? options : Boolean(options?.capture),
+    })
+    const isKey = (type: string) => type === 'keydown' || type === 'keyup'
     vi.spyOn(owner, 'addEventListener').mockImplementation((type, listener, options) => {
-      const capture = typeof options === 'boolean' ? options : Boolean(options?.capture)
-      if (type === 'keydown' || type === 'keyup') added.push({ target, type, capture })
-      original(type, listener, options)
+      if (isKey(type)) log.added.push(entry(type, options))
+      add(type, listener, options)
+    })
+    vi.spyOn(owner, 'removeEventListener').mockImplementation((type, listener, options) => {
+      if (isKey(type)) log.removed.push(entry(type, options))
+      remove(type, listener, options)
     })
   }
   record('document', document)
-  record('root', root)
-  return added
+  if (root !== document) record('root', root)
+  return log
 }
 
 /** A host that owns key capture: one document capture listener offers each key first. */
@@ -70,7 +82,7 @@ function hostOwned(options: BrowserDispatcherOptions = {}) {
   const field = document.createElement('div')
   field.tabIndex = 0
   document.body.append(field)
-  const added = recordKeyListeners(field)
+  const keyListeners = recordKeyListeners(options.root ?? document)
   const outcomes: ChordOutcome[] = []
   const calls: string[] = []
   const d = createBrowserDispatcher({
@@ -93,28 +105,40 @@ function hostOwned(options: BrowserDispatcherOptions = {}) {
     }),
     field,
   )
-  return { d, field, added, calls, outcomes }
+  return { d, field, keyListeners, calls, outcomes }
 }
 
 test('a host-owned dispatcher adds no key listeners, even while a chord is pending', () => {
-  const { d, field, added, calls } = hostOwned({ root: document.body })
+  const { d, field, keyListeners, calls } = hostOwned({ root: document.body })
+  expect(keyListeners.added).toEqual([])
   // Nothing hears a key until a host offers it.
   const unheard = press(field, 'b', { ctrlKey: true })
   expect(unheard.down.defaultPrevented).toBe(false)
   expect(calls).toEqual([])
 
   hostCapture(d, [])
-  added.length = 0
+  const hostListeners = keyListeners.added.length
   press(field, 'k', { ctrlKey: true })
   expect(d.pending()?.keys).toBe('Control+K')
   expect(d.wantsCapture()).toBe(true)
-  expect(added).toEqual([])
+  expect(keyListeners.added).toHaveLength(hostListeners)
+})
+
+test('a host-owned dispatcher removes no key listeners on keys or dispose', () => {
+  const { d, field, keyListeners } = hostOwned({ root: document.body })
+  hostCapture(d, [])
+  press(field, 'k', { ctrlKey: true })
+  press(field, 'c', { ctrlKey: true })
+  d.dispose()
+  dispatcher = undefined
+  expect(keyListeners.removed).toEqual([])
+  expect(d.claimKeybinding(keyEvent('keydown', 'b', { ctrlKey: true }))).toBe(false)
 })
 
 test('the default dispatcher still listens on its root and document', () => {
   const field = document.createElement('div')
   document.body.append(field)
-  const added = recordKeyListeners(field)
+  const { added } = recordKeyListeners(field)
   dispatcher = createBrowserDispatcher({ root: field, platform: 'linux' })
   expect(added).toEqual([
     { target: 'root', type: 'keydown', capture: false },

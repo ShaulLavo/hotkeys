@@ -83,8 +83,8 @@ export function attachKeyListeners(
   let disposed = false
 
   function syncCapture() {
-    if (!disposed && listenKeys && target().wantsCapture())
-      document.addEventListener('keydown', onCapture, true)
+    if (!listenKeys) return
+    if (!disposed && target().wantsCapture()) document.addEventListener('keydown', onCapture, true)
     else document.removeEventListener('keydown', onCapture, true)
   }
   function claim(event: KeyboardEvent): boolean {
@@ -143,10 +143,12 @@ export function attachKeyListeners(
   function dispose() {
     if (disposed) return
     disposed = true
-    syncCapture()
-    root.removeEventListener('keydown', onKeyDown, capture)
+    if (listenKeys) {
+      syncCapture()
+      root.removeEventListener('keydown', onKeyDown, capture)
+      document.removeEventListener('keyup', onKeyUp, true)
+    }
     root.removeEventListener('focusout', onFocusOut)
-    document.removeEventListener('keyup', onKeyUp, true)
     document.removeEventListener('visibilitychange', onVisibilityChange)
     document.removeEventListener('pointerdown', onPointerDown, true)
     window?.removeEventListener('blur', onBlur)
