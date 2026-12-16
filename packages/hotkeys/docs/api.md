@@ -82,6 +82,7 @@ Creates a DOM-backed `BrowserDispatcher<Commands>` whose focus path follows DOM 
   - `keymap?: readonly KeymapEntry<Commands>[]`
   - `root?: HTMLElement | Document` (defaults to `globalThis.document`)
   - `capture?: boolean` (default `false`; listens in capture phase when `true`)
+  - `listenKeys?: boolean` (default `true`). `false` hands key capture to the host: the dispatcher adds no `keydown` or `keyup` listeners (including the capture listener a pending chord would add), and the host offers every `keydown` and `keyup` through `claimKeybinding`. Blur, hidden-tab, pointer-down and focus-out handling stays.
   - `platform?: Platform`
   - `timeoutMs?: number` (default `1000`)
   - `isAvailable?: (binding: CompiledBinding<Commands>, event: KeyboardEvent) => boolean`
@@ -95,7 +96,7 @@ Creates a DOM-backed `BrowserDispatcher<Commands>` whose focus path follows DOM 
 - `BrowserDispatcher<Commands>` extends `Dispatcher<KeyboardEvent, Commands>` with:
   - `attachElement(node: HostedFocusNode, element: Element): () => void`
   - `nodeForElement(element: Element): FocusNode<KeyboardEvent, Commands> | null`
-  - `claimKeybinding(event: KeyboardEvent): boolean` offers an event once before DOM dispatch reaches `root` (idempotent per event).
+  - `claimKeybinding(event: KeyboardEvent): boolean` offers an event once before DOM dispatch reaches `root` (idempotent per event). With `listenKeys: false` it is the only way keys reach the dispatcher, so the host offers releases too.
   - `observeKeys(observer: BrowserKeyObserver): () => void` observes `beforeKey` and `reset(reason)`.
   - `asHosted(): HostedBrowserDispatcher` returns a narrow structural boundary (`createNode`, `attachElement`, `nodeForElement`, `claimKeybinding`, `observeKeys`, `contextStack`) for embedded widgets that use string command names and validate `event.args` at runtime.
 

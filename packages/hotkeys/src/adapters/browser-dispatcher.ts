@@ -23,6 +23,11 @@ export type BrowserDispatcherOptions<Commands extends CommandMap = AnyCommands> 
   readonly root?: HTMLElement | Document
   /** Hears idle keys before descendant input handlers; defaults to bubbling. */
   readonly capture?: boolean
+  /**
+   * False when the host owns key capture: the dispatcher adds no key listeners, and the host
+   * offers every keydown and keyup through `claimKeybinding`. Defaults to true.
+   */
+  readonly listenKeys?: boolean
   /** Runs before each key event is offered, for hosts that update the keymap lazily. */
   readonly beforeKey?: (event: KeyboardEvent) => void
 }
@@ -48,10 +53,14 @@ export type BrowserDispatcher<Commands extends CommandMap = AnyCommands> = Dispa
   readonly attachElement: (node: HostedFocusNode, element: Element) => () => void
   /** Finds the closest attached element's node for a captured command origin. */
   readonly nodeForElement: (element: Element) => FocusNode<KeyboardEvent, Commands> | null
-  /** Offers an event before DOM dispatch reaches the root, for hosts that forward keys (terminals). */
+  /**
+   * Offers an event before DOM dispatch reaches the root, for hosts that forward keys (terminals).
+   * With `listenKeys: false` this is the only way keys reach the dispatcher.
+   */
   readonly claimKeybinding: (event: KeyboardEvent) => boolean
-  /** Observes the existing key pipeline; returns the observer's removal. */
+  /** A narrow view for embedded widgets that share this focus tree. */
   readonly asHosted: () => HostedBrowserDispatcher
+  /** Observes the existing key pipeline; returns the observer's removal. */
   readonly observeKeys: (observer: BrowserKeyObserver) => () => void
 }
 
@@ -89,6 +98,7 @@ export function createBrowserDispatcher<Commands extends CommandMap = AnyCommand
     focusFromEvent,
     reset,
     options.capture,
+    options.listenKeys,
   )
 
   function focusFromEvent(event: KeyboardEvent) {
