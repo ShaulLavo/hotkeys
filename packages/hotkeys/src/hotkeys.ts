@@ -5,7 +5,7 @@ import { createBrowserDispatcher, type BrowserDispatcher } from './adapters/brow
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
 import { registryRuntimeControl } from './chords/runtime.js'
 import { isRecordingEvent } from './_recording-guard.js'
-import { shouldIgnoreInputEvent } from './_event-target.js'
+import { isDomElement, shouldIgnoreInputEvent } from './_event-target.js'
 import { getDefaultIgnoreInputs, handleConflict, optionsEqual } from './_registration.js'
 import { matchesKeyInput } from './match.js'
 import { isModifierKey, normalizeHotkey, parseHotkey } from './parse.js'
@@ -130,6 +130,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   const platform = detectPlatform()
   const entries = new Map<string, Registration>()
   const keyups = new Set<Registration>()
+  const chordPaths = new WeakMap<KeyboardEvent, readonly EventTarget[]>()
   const firedKeys = new Map<Registration, { readonly key: string; readonly code: string }>()
   const registrationsStore = createStore<ReadonlyMap<string, HotkeyRegistrationView>>(new Map())
   const registrations = readonlyStore(registrationsStore)
@@ -207,9 +208,19 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   }
   function accepts(entry: Registration, event: KeyboardEvent): boolean {
     if (isRecordingEvent(event)) return false
-    if (!isInsideTarget(event, entry.target)) return false
-    if (entry.options.ignoreInputs && shouldIgnoreInputEvent(event, doc, entry.target)) return false
-    return true
+    const { target, options } = entry
+    const scoped = isDomElement(target)
+    const chord = entry.strokes.length > 1
+    if (!scoped && !chord && !options.ignoreInputs) return true
+
+    // Browsers clear composedPath() after dispatch, before a buffered stroke can replay.
+    let path = chordPaths.get(event)
+    if (!path) {
+      path = event.composedPath()
+      if (chord && path.length) chordPaths.set(event, path)
+    }
+    if (scoped && !path.includes(target)) return false
+    return !options.ignoreInputs || !shouldIgnoreInputEvent(event, doc, target, path)
   }
   function run(
     entry: Registration,
@@ -560,11 +571,6 @@ function releases(
 ): boolean {
   if (armed.code !== '') return input.code === armed.code
   return logicalKeySlot(armed.key) === logicalKeySlot(input.key)
-}
-
-function isInsideTarget(event: KeyboardEvent, target: Target): boolean {
-  if (!('nodeType' in target) || target.nodeType === 9) return true
-  return event.composedPath().includes(target)
 }
 
 const registries = new WeakMap<Document, HotkeyRegistry>()
