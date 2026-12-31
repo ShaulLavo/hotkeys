@@ -1,6 +1,6 @@
 import { requireShortcut } from './shortcut.js'
 import { createStore, readonlyStore, type ReadonlyStore } from './_store.js'
-import { logicalKeySlot } from './_stroke-candidates.js'
+import { logicalKeySlot, physicalSlot } from './_stroke-candidates.js'
 import { createBrowserDispatcher, type BrowserDispatcher } from './adapters/browser-dispatcher.js'
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
 import { registryRuntimeControl } from './chords/runtime.js'
@@ -96,6 +96,8 @@ export type HotkeyRegistry = {
   readonly [Symbol.dispose]: () => void
 }
 
+type KeyPress = { readonly slot: string }
+
 type Registration = {
   readonly id: string
   readonly order: number
@@ -131,7 +133,9 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   const entries = new Map<string, Registration>()
   const keyups = new Set<Registration>()
   const chordPaths = new WeakMap<KeyboardEvent, readonly EventTarget[]>()
-  const firedKeys = new Map<Registration, { readonly key: string; readonly code: string }>()
+  const heldKeys = new Map<string, KeyPress>()
+  const eventPresses = new WeakMap<KeyboardEvent, KeyPress>()
+  const firedKeys = new WeakMap<Registration, KeyPress>()
   const registrationsStore = createStore<ReadonlyMap<string, HotkeyRegistrationView>>(new Map())
   const registrations = readonlyStore(registrationsStore)
   let dirty = false
@@ -155,10 +159,12 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     },
   })
   dispatcher.observeKeys({
-    beforeKey: () => {},
+    beforeKey: (event) => {
+      if (event.type === 'keydown') rememberPress(event)
+    },
     reset: () => {
       // Focus loss can prevent the keyup that normally re-arms requireReset shortcuts.
-      firedKeys.clear()
+      heldKeys.clear()
     },
   })
   const root: FocusNode<KeyboardEvent> = dispatcher.createNode()
@@ -222,6 +228,17 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     if (scoped && !path.includes(target)) return false
     return !options.ignoreInputs || !shouldIgnoreInputEvent(event, doc, target, path)
   }
+  // A prefix can replay after its release, even during the next press of the same key.
+  function rememberPress(event: KeyboardEvent, input?: KeyInput | null): KeyPress {
+    const code = input?.code ?? event.code
+    const slot = code
+      ? physicalSlot(code)
+      : logicalKeySlot((input ?? keyInputFromKeyboardEvent(event, platform)).key)
+    const press = heldKeys.get(slot) ?? { slot }
+    heldKeys.set(slot, press)
+    eventPresses.set(event, press)
+    return press
+  }
   function run(
     entry: Registration,
     event: KeyboardEvent,
@@ -235,9 +252,10 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       return false
     }
     if (!inKeymap(entry.options) || !accepts(entry, event)) return false
-    if (entry.options.requireReset && firedKeys.has(entry)) return true
-    const fired = input ?? keyInputFromKeyboardEvent(event, entry.options.platform ?? platform)
-    firedKeys.set(entry, { key: fired.key, code: fired.code })
+    const press = eventPresses.get(event) ?? rememberPress(event, input)
+    const fired = entry.options.requireReset ? firedKeys.get(entry) : undefined
+    if (fired && (fired === press || heldKeys.get(fired.slot) === fired)) return true
+    firedKeys.set(entry, press)
     dispatchDepth += 1
     try {
       return fire(entry, event) !== false
@@ -255,20 +273,14 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
     }
   }
   function resetReleased(event: KeyboardEvent) {
-    if (!firedKeys.size) return
-    const defaultInput = keyInputFromKeyboardEvent(event, platform)
-    if (isModifierKey(defaultInput.key)) {
-      firedKeys.clear()
+    if (!heldKeys.size) return
+    const input = keyInputFromKeyboardEvent(event, platform)
+    if (isModifierKey(input.key)) {
+      heldKeys.clear()
       return
     }
-    for (const [entry, armed] of firedKeys) {
-      const resolvedPlatform = entry.options.platform ?? platform
-      const input =
-        resolvedPlatform === platform
-          ? defaultInput
-          : keyInputFromKeyboardEvent(event, resolvedPlatform)
-      if (releases(armed, input)) firedKeys.delete(entry)
-    }
+    if (input.code) heldKeys.delete(physicalSlot(input.code))
+    heldKeys.delete(logicalKeySlot(input.key))
   }
   function runKeyUp(entry: Registration, event: KeyboardEvent): boolean {
     if (entry.options.enabled === false || entry.strokes.length !== 1) return false
@@ -471,7 +483,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
       for (const entry of entries.values()) entry.release()
       entries.clear()
       keyups.clear()
-      firedKeys.clear()
+      heldKeys.clear()
       registrationsStore.setState(() => new Map())
     }
   }
@@ -563,14 +575,6 @@ function explicitStroke(parsed: ParsedHotkey): RawHotkey {
 
 function inKeymap(options: HotkeyOptions): boolean {
   return options.enabled !== false && options.eventType !== 'keyup'
-}
-
-function releases(
-  armed: { readonly key: string; readonly code: string },
-  input: KeyInput,
-): boolean {
-  if (armed.code !== '') return input.code === armed.code
-  return logicalKeySlot(armed.key) === logicalKeySlot(input.key)
 }
 
 const registries = new WeakMap<Document, HotkeyRegistry>()
