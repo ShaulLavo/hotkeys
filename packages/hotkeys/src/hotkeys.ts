@@ -5,7 +5,7 @@ import { createBrowserDispatcher, type BrowserDispatcher } from './adapters/brow
 import { keyInputFromKeyboardEvent } from './adapters/browser.js'
 import { registryRuntimeControl } from './chords/runtime.js'
 import { isRecordingEvent } from './_recording-guard.js'
-import { shouldIgnoreInputEvent } from './_event-target.js'
+import { isDomElement, shouldIgnoreInputEvent } from './_event-target.js'
 import { getDefaultIgnoreInputs, handleConflict, optionsEqual } from './_registration.js'
 import { matchesKeyInput } from './match.js'
 import { isModifierKey, normalizeHotkey, parseHotkey } from './parse.js'
@@ -132,6 +132,7 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   const platform = detectPlatform()
   const entries = new Map<string, Registration>()
   const keyups = new Set<Registration>()
+  const chordPaths = new WeakMap<KeyboardEvent, readonly EventTarget[]>()
   const heldKeys = new Map<string, KeyPress>()
   const eventPresses = new WeakMap<KeyboardEvent, KeyPress>()
   const firedKeys = new WeakMap<Registration, KeyPress>()
@@ -213,9 +214,19 @@ export function createHotkeyRegistry(options: HotkeyRegistryOptions = {}): Hotke
   }
   function accepts(entry: Registration, event: KeyboardEvent): boolean {
     if (isRecordingEvent(event)) return false
-    if (!isInsideTarget(event, entry.target)) return false
-    if (entry.options.ignoreInputs && shouldIgnoreInputEvent(event, doc, entry.target)) return false
-    return true
+    const { target, options } = entry
+    const scoped = isDomElement(target)
+    const chord = entry.strokes.length > 1
+    if (!scoped && !chord && !options.ignoreInputs) return true
+
+    // Browsers clear composedPath() after dispatch, before a buffered stroke can replay.
+    let path = chordPaths.get(event)
+    if (!path) {
+      path = event.composedPath()
+      if (chord && path.length) chordPaths.set(event, path)
+    }
+    if (scoped && !path.includes(target)) return false
+    return !options.ignoreInputs || !shouldIgnoreInputEvent(event, doc, target, path)
   }
   // A prefix can replay after its release, even during the next press of the same key.
   function rememberPress(event: KeyboardEvent, input?: KeyInput | null): KeyPress {
@@ -564,11 +575,6 @@ function explicitStroke(parsed: ParsedHotkey): RawHotkey {
 
 function inKeymap(options: HotkeyOptions): boolean {
   return options.enabled !== false && options.eventType !== 'keyup'
-}
-
-function isInsideTarget(event: KeyboardEvent, target: Target): boolean {
-  if (!('nodeType' in target) || target.nodeType === 9) return true
-  return event.composedPath().includes(target)
 }
 
 const registries = new WeakMap<Document, HotkeyRegistry>()

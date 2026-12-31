@@ -65,17 +65,15 @@ export function shouldIgnoreInputEvent(
   event: KeyboardEvent,
   listenerTarget: HTMLElement | Document | Window,
   registrationTarget: HTMLElement | Document | Window,
+  composedPath?: readonly EventTarget[],
 ): boolean {
   const focused = getActiveElementForListenerTarget(listenerTarget)
   if (focused && isInputElement(focused) && focused !== registrationTarget) {
     return true
   }
 
-  if (
-    event
-      .composedPath()
-      .some((element) => isInputElement(element) && element !== registrationTarget)
-  ) {
+  const path = composedPath ?? event.composedPath()
+  if (path.some((element) => isInputElement(element) && element !== registrationTarget)) {
     return true
   }
 
