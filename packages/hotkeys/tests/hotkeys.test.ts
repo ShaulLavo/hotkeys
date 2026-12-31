@@ -185,6 +185,27 @@ it('fires once per press with requireReset', () => {
   expect(callback).toHaveBeenCalledTimes(2)
 })
 
+it('applies requireReset to the original press when a chord prefix replays', () => {
+  const hotkeys = setup()
+  const fired: KeyboardEvent[] = []
+  hotkeys.register('G', (event) => void fired.push(event), { requireReset: true })
+  hotkeys.register(['G', 'H'], vi.fn())
+
+  const first = press(document, 'g')
+  press(document, 'g', {}, 'keyup')
+  const second = press(document, 'g')
+  expect(fired).toHaveLength(1)
+  expect(fired[0]).toBe(first)
+  press(document, 'x')
+  expect(fired[1]).toBe(second)
+
+  // A second keydown without a release still belongs to the same press.
+  press(document, 'x', {}, 'keyup')
+  press(document, 'g')
+  press(document, 'x')
+  expect(fired).toHaveLength(2)
+})
+
 it.each(['blur', 'hidden', 'releaseAll'] as const)(
   're-arms requireReset after %s without a keyup',
   (reason) => {
