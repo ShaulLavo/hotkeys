@@ -193,6 +193,48 @@ document.querySelector('body > button')!.addEventListener('click', () => {
   log([ownedReleased, nodesReleased, rowsReleased, externalRetained].join(','))
 })
 
+verifyScopedReplay()
+
+function tap(target: HTMLElement, key: string) {
+  const code = `Key${key.toUpperCase()}`
+  const init = { key, code, bubbles: true, composed: true, cancelable: true }
+  const down = new KeyboardEvent('keydown', init)
+  target.dispatchEvent(down)
+  target.dispatchEvent(new KeyboardEvent('keyup', init))
+  return down
+}
+
+function verifyScopedReplay() {
+  const panel = shadow.appendChild(document.createElement('div'))
+  const button = panel.appendChild(document.createElement('button'))
+  const registry = createHotkeyRegistry()
+  const calls: (KeyboardEvent | string)[] = []
+  try {
+    registry.register('G', () => void calls.push('document'))
+    registry.register('G', (event) => void calls.push(event), { target: panel })
+    registry.register(['G', 'H'], () => void calls.push('chord'), { target: panel })
+    button.focus()
+    const prefix = tap(button, 'g')
+    if (!prefix.defaultPrevented || !registry.dispatcher.pending() || calls.length) {
+      throw new Error('G must wait for H')
+    }
+    const mismatch = tap(button, 'x')
+    if (mismatch.defaultPrevented || calls.length !== 1 || calls[0] !== prefix) {
+      throw new Error('G X must replay the original G in the panel and leave X alone')
+    }
+
+    tap(button, 'g')
+    button.blur()
+    tap(document.body, 'x')
+    if (calls.length !== 1 || registry.dispatcher.pending()) {
+      throw new Error('Moving focus must cancel the pending G')
+    }
+  } finally {
+    registry.dispose()
+    panel.remove()
+  }
+}
+
 function trackKeyListeners() {
   const nativeAdd = EventTarget.prototype.addEventListener
   const nativeRemove = EventTarget.prototype.removeEventListener
